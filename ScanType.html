@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScanType • Accessible keyboard</title>
+<style>
+*{box-sizing:border-box}
+
+body{
+ --sky:radial-gradient(ellipse at top,#238549,#0e5932 52%,#07351f);
+ --ink:#103c21;--surface:#fafffa;--tile:#f0fff2;--edge:#9cb9ad;--special:#abe8bb;
+ --accent:#076732;--highlight:#b60e32;--ring:#ffdf97;--glow:#0a4729;
+ margin:0;color:var(--ink);font:16px "Segoe UI",sans-serif;background:var(--sky) fixed
+}
+body[data-theme=coast]{
+ --sky:linear-gradient(#251651,#793b91 26%,#e35587 49%,#ff9764 67%,#692f85 68%,#221547 94%);
+ --ink:#361948;--surface:#fff8fb;--tile:#fff1f9;--edge:#cd93cd;--special:#ffabd5;
+ --accent:#972566;--highlight:#93115d;--ring:#5affee;--glow:#381c5c
+}
+body[data-theme=orbit]{
+ --sky:radial-gradient(ellipse at 85% 20%,#5d469d,transparent 45%),radial-gradient(ellipse at 12% 88%,#244480,transparent 48%),#0c102d;
+ --ink:#201e50;--surface:#faf9ff;--tile:#efefff;--edge:#a3a6e0;--special:#c0bbff;
+ --accent:#4734b5;--highlight:#4d30ce;--ring:#8cfaff;--glow:#262653
+}
+body[data-theme=reef]{
+ --sky:radial-gradient(ellipse at 35% -20%,#15a4aa,transparent 60%),linear-gradient(#036c84,#003d5e 64%,#04263d);
+ --ink:#063950;--surface:#f5ffff;--tile:#e3fcff;--edge:#7bbbc9;--special:#88e5e0;
+ --accent:#006578;--highlight:#a42b19;--ring:#ffdb78;--glow:#013952
+}
+body:not([data-theme=winter]) :is(.winter,.forest,.lights,h1 .tree,#snowToggle),
+.scene,.emblem{display:none}
+body[data-theme=coast] .coast,body[data-theme=orbit] .orbit,body[data-theme=reef] .reef{display:block}
+.scene{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;stroke:none}
+body:not([data-theme=winter]) main{margin-top:clamp(20px,4vh,52px)}
+body:not([data-theme=winter]) :is(h1,.status,footer,#current){text-shadow:0 1px 4px #17083177}
+body[data-theme=coast] :is(.status,#current,footer){background:#271340dd;padding:6px 14px;border-radius:16px}
+body[data-theme=coast] footer{padding:12px}
+
+.winter,.lights,.forest{position:fixed;left:0;width:100%;pointer-events:none;z-index:-1}
+.winter{inset:0;height:100%;overflow:hidden;stroke:none}
+.snowfall{animation:fall var(--period) linear infinite}
+@keyframes fall{
+ 0%{transform:translate(0,calc(-1 * var(--drop)))}
+ 25%{transform:translate(12px,calc(-.75 * var(--drop)))}
+ 50%{transform:translate(0,calc(-.5 * var(--drop)))}
+ 75%{transform:translate(-12px,calc(-.25 * var(--drop)))}
+ 100%{transform:translate(0,0)}
+}
+.winter.still .snowfall{animation-play-state:paused}
+#snowToggle{background:#0a4729;border-color:#87c69a;color:#f1fff3;padding:0 12px;gap:7px;min-height:36px;font-size:14px}
+.lights{top:0;height:40px}
+.forest{bottom:0;height:145px}
+main{width:min(1060px,94%);margin:clamp(44px,6vh,72px) auto 24px}
+header,.bar,.tools,h1,.status,footer,button{display:flex;align-items:center;gap:12px}
+header,.bar{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:30px;letter-spacing:-1px;margin:0;color:#fffdf3;line-height:1.1}
+h1 small{display:block;color:var(--ring);font-size:12px;letter-spacing:1.7px;text-transform:uppercase;margin-top:5px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+h1 svg{width:54px;height:58px;stroke:none}
+button{cursor:pointer;font:600 16px "Segoe UI",sans-serif;color:inherit;border:1px solid var(--edge);background:var(--tile);border-radius:12px;min-height:46px;padding:0 16px;justify-content:center}
+button:hover{border-color:var(--highlight)}
+:focus-visible{outline:3px solid #c77e0a;outline-offset:3px}
+label{color:var(--ink);font-weight:600}
+#openSettings{gap:8px}
+#duration{color:var(--accent)}
+section{margin:20px 0;background:var(--surface);border:1px solid var(--edge);border-radius:22px;padding:18px 24px;box-shadow:0 5px 16px #00221933}
+h2{font-size:18px;margin:0}
+section button{color:var(--ink);background:var(--special);border:0;min-height:42px}
+#undo{background:transparent;color:var(--ink)}
+textarea{display:block;width:100%;height:clamp(110px,18vh,260px);resize:vertical;border:0;background:transparent;font:500 clamp(24px,3vw,36px)/1.45 "Segoe UI",sans-serif;color:inherit;padding:12px 0;caret-color:var(--highlight)}
+textarea::placeholder{color:#647970}
+.status{color:var(--ring);font-weight:600;gap:10px;padding-left:4px}
+.status:before{content:"";width:10px;height:10px;background:var(--ring);border-radius:50%;box-shadow:0 0 0 4px #ffd78421}
+#current{color:#e1f5ec}
+#board{margin-top:16px;display:grid;gap:10px}
+.row{display:flex;gap:10px;justify-content:center}
+.key{position:relative;overflow:hidden;padding:0;flex:var(--size,1);min-width:0;height:clamp(56px,8.8vh,96px);box-shadow:0 3px 0 var(--edge);font-size:clamp(20px,2.5vw,32px);border-radius:15px}
+.special{background:var(--special);font-size:clamp(14px,1.7vw,21px)}
+.on{background:var(--ring)}
+.active{color:white;background:var(--highlight);border-color:var(--highlight);box-shadow:0 0 0 3px var(--ring),0 4px 0 var(--glow)}
+.active:after{content:"";position:absolute;bottom:0;left:0;height:6px;background:var(--ring);width:100%;transform-origin:left;animation:timer var(--delay) linear forwards}
+.pressed{transform:translateY(2px);background:var(--highlight)}
+@keyframes timer{from{transform:scaleX(0)}}
+.frozen:after{animation-play-state:paused}
+/* Only the painted face changes shape. The button keeps its full target. */
+body[data-shape=square] .key{border-radius:3px}
+body[data-shape=circle]{--face:circle(49% at center)}
+body[data-shape=triangle]{--face:polygon(50% 0,100% 100%,0 100%)}
+body[data-shape=hex]{--face:polygon(24% 0,76% 0,100% 50%,76% 100%,24% 100%,0 50%)}
+body[data-shape=diamond]{--face:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+body:is([data-shape=circle],[data-shape=triangle],[data-shape=hex],[data-shape=diamond]) .key:not(.special){
+ isolation:isolate;container-type:size;background:transparent;border:none;box-shadow:none;
+ border-radius:9px;filter:drop-shadow(0 2px 0 #0003)
+}
+body:is([data-shape=circle],[data-shape=triangle],[data-shape=hex],[data-shape=diamond]) .key:not(.special):before{
+ content:"";position:absolute;inset:0;z-index:-1;background:var(--tile);clip-path:var(--face)
+}
+body[data-shape=circle] .key:not(.special):before{width:min(100cqw,100cqh);height:min(100cqw,100cqh);margin:auto}
+body[data-shape=triangle] .key:not(.special){padding-top:clamp(17px,2.8vh,30px);font-size:clamp(16px,2.2vw,28px)}
+body[data-shape=diamond] .key:not(.special){font-size:clamp(16px,2.3vw,28px)}
+body:not([data-shape=rounded],[data-shape=square]) .key.active:not(.special){
+ background:var(--glow);box-shadow:0 0 0 2px var(--ring)
+}
+body:not([data-shape=rounded],[data-shape=square]) .key.active:not(.special):before{background:var(--highlight)}
+dialog{border:0;border-radius:22px;color:inherit;background:var(--surface);width:min(540px,94%);padding:24px;box-shadow:0 20px 60px #17133333}
+dialog::backdrop{background:#18153970}
+dialog h2{font-size:24px}
+dialog p{color:var(--ink);margin:8px 0 18px;line-height:1.5}
+#options{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+#options button{font-size:17px;height:clamp(54px,8vh,76px);min-width:0;position:relative;overflow:hidden;gap:9px;padding:5px 12px}
+#options button:not(.active)[aria-pressed=true]{background:var(--special);border-color:var(--accent)}
+#options [aria-pressed=true] .choice:after{content:" ✓";font-size:14px}
+#options .category{height:clamp(74px,12vh,110px);flex-direction:column;gap:3px}
+.category small{font-size:14px;font-weight:400}
+.category svg{width:24px;height:24px;margin-bottom:3px}
+.swatch{width:30px;height:30px;border:1px solid #ffffff77;flex-shrink:0;border-radius:50%}
+.sample{width:24px;height:24px;background:currentColor;flex-shrink:0}
+#options .wide{grid-column:1/-1}
+#options .exit{height:48px}
+#notice:empty{display:none}
+#notice{margin:12px 0 0;font-size:14px}
+@media(max-width:500px){
+ dialog{padding:16px}
+ #options{gap:9px}
+ #options button{font-size:14px;gap:6px;padding:4px}
+ .swatch,.sample{width:18px;height:18px}
+ .category small{font-size:12px}
+}
+footer{justify-content:center;color:#fffdf3;margin-top:24px;flex-wrap:wrap;gap:12px 24px;text-align:center}
+footer span{display:flex;align-items:center;gap:7px}
+kbd{background:var(--glow);border:1px solid #a1c6b5;border-bottom-width:3px;border-radius:7px;padding:4px 10px;font:600 16px "Segoe UI",sans-serif;color:#fff1c9}
+@media(max-height:760px){
+section{margin:14px 0;padding-block:12px}textarea{height:15vh}footer{margin-top:16px}
+}
+@media(max-width:720px){
+main{width:96%}header{justify-content:center}.tools{gap:5px}
+button,label,footer,#current,.status{font-size:14px}button{padding:0 8px}
+section{padding:12px;margin:16px 0}h2{font-size:16px}
+.row,#board{gap:5px}.key{border-radius:8px;font-size:18px}.special{font-size:12px}
+body[data-shape=triangle] .key:not(.special){font-size:clamp(12px,3.6vw,18px)}
+body[data-shape=circle] .key:not(.special){font-size:clamp(14px,4vw,18px)}
+.active{box-shadow:0 0 0 2px var(--ring)}
+}
+@media(prefers-reduced-motion:reduce){
+ .active:after,.snowfall{animation:none}
+ #snowToggle{display:none}
+}
+</style>
+<body data-theme="winter" data-shape="rounded">
+<svg id="winter" class="winter" aria-hidden="true">
+ <defs>
+  <pattern id="snow" width="249" height="212" patternUnits="userSpaceOnUse" fill="#efffff">
+   <circle cx="18" cy="105" r="1.8"/><circle cx="214" cy="47" r="1.5"/>
+   <circle cx="140" cy="129" r="1"/><circle cx="75" cy="68" r="1"/>
+   <circle cx="165" cy="196" r="2"/><circle cx="60" cy="186" r="1.2"/>
+   <path d="M100 16l1.6 6.4L108 24l-6.4 1.6L100 32l-1.6-6.4L92 24l6.4-1.6Z"/>
+  </pattern>
+  <path id="crystal" d="M0-9V9M-7.8-4.5 7.8 4.5M-7.8 4.5 7.8-4.5M-2.5-7.5 0-5l2.5-2.5M-2.5 7.5 0 5l2.5 2.5M-7.7-1.6l3.4-.9-.9-3.4M7.7 1.6l-3.4.9.9 3.4M-7.7 1.6l3.4.9-.9 3.4M7.7-1.6l-3.4-.9.9-3.4" fill="none" stroke="white" stroke-width="1.45"/>
+  <pattern id="flakes" width="407" height="327" patternUnits="userSpaceOnUse">
+   <use href="#crystal" transform="translate(53 32) rotate(13)"/>
+   <use href="#crystal" transform="translate(224 145) scale(.65) rotate(-16)"/>
+   <use href="#crystal" transform="translate(367 267) scale(.85) rotate(24)"/>
+   <circle cx="148" cy="278" r="2" fill="white"/>
+   <circle cx="331" cy="91" r="2.5" fill="white"/>
+  </pattern>
+ </defs>
+ <rect class="snowfall" x="-16" width="105%" height="100%" style="width:calc(100% + 32px);height:calc(100% + 212px);--drop:212px;--period:11s" fill="url(#snow)" opacity=".35"/>
+ <rect class="snowfall" x="-16" width="105%" height="100%" style="width:calc(100% + 32px);height:calc(100% + 327px);--drop:327px;--period:8s;animation-delay:-3s" fill="url(#flakes)" opacity=".62"/>
+</svg>
+<svg class="lights" aria-hidden="true" style="stroke:none">
+ <defs>
+  <g id="bulb">
+   <circle cy="9" r="10" opacity=".12"/>
+   <rect x="-3.5" y="-1" width="7" height="6" rx="1.5" fill="#082d23"/>
+   <ellipse cy="10" rx="4.5" ry="7"/>
+   <ellipse cx="-1.5" cy="8" rx="1" ry="2.4" fill="white" opacity=".7"/>
+  </g>
+  <pattern id="garland" width="288" height="40" patternUnits="userSpaceOnUse">
+   <path d="M-1 0Q144 37 289 0" fill="none" stroke="#05271e" stroke-width="2"/>
+   <use href="#bulb" transform="translate(24 6) rotate(12)" fill="#ff6867"/>
+   <use href="#bulb" transform="translate(72 14) rotate(8)" fill="#ffdb83"/>
+   <use href="#bulb" transform="translate(120 18)" fill="#94eac0"/>
+   <use href="#bulb" transform="translate(168 18)" fill="#ff6867"/>
+   <use href="#bulb" transform="translate(216 14) rotate(-8)" fill="#ffdb83"/>
+   <use href="#bulb" transform="translate(264 6) rotate(-12)" fill="#94eac0"/>
+  </pattern>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#garland)"/>
+</svg>
+<svg class="forest" aria-hidden="true" style="stroke:none">
+ <defs>
+  <path id="fir" d="M0 0l22 38H13l19 30H20l22 36H5v18H-5v-18h-37l22-36h-12l19-30h-9Z"/>
+  <pattern id="pines" width="352" height="145" patternUnits="userSpaceOnUse" fill="#032d18">
+   <use href="#fir" transform="translate(14 80) scale(.65)"/>
+   <use href="#fir" transform="translate(70 28)"/>
+   <use href="#fir" transform="translate(120 66) scale(.73)"/>
+   <use href="#fir" transform="translate(169 95) scale(.46)"/>
+   <use href="#fir" transform="translate(222 50) scale(.85)"/>
+   <use href="#fir" transform="translate(292 8) scale(1.2)"/>
+  </pattern>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#pines)"/>
+ <path d="M0 144H3000" stroke="#032d18" stroke-width="34"/>
+</svg>
+<svg class="scene coast" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#fffba8"/><stop offset=".55" stop-color="#ffba63"/><stop offset="1" stop-color="#ff5ca2"/></linearGradient>
+  <pattern id="windows" width="21" height="27" patternUnits="userSpaceOnUse"><rect width="21" height="27" fill="#442266"/><path d="M2 9h5m5 0h5M2 20h5" stroke="#ed9cca" stroke-width="3"/></pattern>
+  <path id="frond" d="M0 0Q40-67 146-34L112-30l-23-6 13 9-20 4-15-8 9 10-22 4-10-8 5 11Q20-12 0 0"/>
+  <g id="palm" fill="#24143f">
+   <path d="M-9 0Q21 161-50 392h33Q31 164 4 0"/>
+   <use href="#frond"/><use href="#frond" transform="rotate(36)"/><use href="#frond" transform="rotate(74) scale(.85)"/>
+   <use href="#frond" transform="rotate(-34) scale(.7)"/><use href="#frond" transform="scale(-1 1)"/>
+   <use href="#frond" transform="scale(-1 1) rotate(39)"/><use href="#frond" transform="scale(-1 1) rotate(-33) scale(.7)"/>
+  </g>
+ </defs>
+ <circle cx="1282" cy="425" r="163" fill="#ffb579" opacity=".22"/>
+ <circle cx="1282" cy="425" r="137" fill="url(#sunset)"/>
+ <path d="M1150 454h264m-262 20h262m-249 21h235m-220 22h202" stroke="#f67778" stroke-width="7"/>
+ <path d="M0 605V477h69v47h51V369h78v117h92v119h720v-81h121v-85h62v93h75v-31h50v42h42v-94h80v156Z" fill="url(#windows)"/>
+ <path d="M0 605H1440m-320 17h260m-227 16h135m-94 18h207M50 632h217M26 659h156" stroke="#ffb878" stroke-width="4"/>
+ <use href="#palm" transform="translate(106 284) scale(1.65)"/>
+ <use href="#palm" transform="translate(1350 371) scale(-1.4 1.4)"/>
+ <use href="#palm" transform="translate(36 526) scale(1.05)"/>
+ <path d="M0 820Q330 890 736 863T1440 809V900H0Z" fill="#201137"/>
+</svg>
+<svg class="scene orbit" aria-hidden="true">
+ <defs>
+  <pattern id="stardust" width="227" height="159" patternUnits="userSpaceOnUse" fill="#fff">
+   <circle cx="25" cy="60" r="1"/><circle cx="153" cy="141" r="1.5"/><circle cx="209" cy="12" r="1"/><circle cx="116" cy="40" r="1"/>
+   <path d="M79 95l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="#a7f8ff"/>
+  </pattern>
+  <linearGradient id="violet" x2=".7" y2="1"><stop stop-color="#f8d1ff"/><stop offset=".5" stop-color="#a67aff"/><stop offset="1" stop-color="#5531b7"/></linearGradient>
+  <g id="planet" transform="rotate(-25)">
+   <ellipse rx="100" ry="23" stroke="#8a82df" stroke-width="9"/>
+   <circle r="62" fill="url(#violet)"/>
+   <path d="M-100 0a100 23 0 0 0 200 0" stroke="#a6f4ff" stroke-width="9"/>
+  </g>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#stardust)" opacity=".76"/>
+ <use href="#planet" x="93%" y="19%"/>
+ <circle cx="3%" cy="84%" r="115" fill="url(#violet)" opacity=".6"/>
+ <circle cx="9%" cy="67%" r="12" fill="#adf7ff"/>
+</svg>
+<svg class="scene reef" aria-hidden="true">
+ <defs>
+  <pattern id="bubbles" width="245" height="312" patternUnits="userSpaceOnUse" stroke="#a2feff" stroke-width="2">
+   <circle cx="70" cy="83" r="9"/><circle cx="88" cy="46" r="4"/><circle cx="179" cy="220" r="17"/><circle cx="148" cy="181" r="7"/>
+  </pattern>
+  <linearGradient id="peach" x2="0" y2="1"><stop stop-color="#ffeb9d"/><stop offset="1" stop-color="#ff7398"/></linearGradient>
+  <g id="jelly">
+   <path d="M-34 1c24 21-19 42 6 66M-10 0c22 32-16 52 0 81M12 0c-12 25 21 36 0 67M34 0c-12 29 19 36 0 51" stroke="#ffb5c6" stroke-width="6"/>
+   <path d="M-52 0a52 42 0 1 1 104 0q-13 22-26 0Q13 22 0 0q-13 22-26 0Q-39 22-52 0" fill="url(#peach)"/>
+   <path d="M-33-13q6-12 19-15" stroke="#fffcd6" stroke-width="6"/>
+  </g>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#bubbles)" opacity=".27"/>
+ <use href="#jelly" x="6%" y="34%"/><use href="#jelly" x="94%" y="70%"/>
+ <path d="M0 0L100 0 330 660ZM210 0H300L530 520Z" fill="#c3ffff" opacity=".07"/>
+</svg>
+<main>
+<header>
+<h1><svg class="tree" viewBox="0 0 54 58" aria-hidden="true">
+ <rect x="23" y="46" width="8" height="11" rx="2" fill="#eab66c"/>
+ <path d="M27 9 11 29h7L6 40h8L3 51h48L40 40h8L36 29h7Z" fill="#80d7aa"/>
+ <path d="M17 22q7 6 19 0M12 34q14 8 30 0" stroke="#fff4cf"/>
+ <circle cx="21" cy="27" r="3" fill="#cc1739"/><circle cx="34" cy="37" r="3" fill="#cc1739"/>
+ <circle cx="20" cy="45" r="3" fill="#ffdb83"/>
+ <path d="m27 0 2.6 5.7 6.4.6-4.8 4.3 1.4 6.2-5.6-3.2-5.6 3.2 1.4-6.2L18 6.3l6.4-.6Z" fill="#ffdb83"/>
+</svg>
+<svg class="emblem coast" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25" fill="url(#sunset)"/><path d="M2 31h52M4 38h49M8 45h39" stroke="#451e6c" stroke-width="3"/></svg>
+<svg class="emblem orbit" viewBox="0 0 56 56" aria-hidden="true"><use href="#planet" transform="translate(28 28) scale(.27)"/></svg>
+<svg class="emblem reef" viewBox="0 0 56 56" aria-hidden="true"><use href="#jelly" transform="translate(28 19) scale(.42)"/></svg>
+<span>ScanType<small id="themeName">Christmas &amp; New Year</small></span></h1>
+<div class="tools">
+<button id="openSettings" aria-haspopup="dialog" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 12h11m5 0h2M3 18h2m5 0h11"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="16.5" cy="12" r="2.5"/><circle cx="7.5" cy="18" r="2.5"/></svg>Settings <span id="duration"></span></button>
+<button id="pause"></button>
+</div>
+</header>
+<section>
+<div class="bar"><h2><label for="writing">Your text</label></h2>
+<div class="tools"><button id="undo"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/></svg>Undo</button>
+<button id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span id="feedback" role="status">Copy</span></button></div></div>
+<textarea id="writing" placeholder="Your words will appear here…"></textarea>
+</section>
+<div class="bar"><span class="status" id="state"></span><span id="current"></span></div>
+<div id="board" role="group" aria-label="Scanning keyboard"></div>
+<footer>
+<span>Tap <kbd>Enter</kbd> to select</span>
+<span>Press <kbd>Backspace</kbd> to reverse</span>
+<span>Hold <kbd>Enter</kbd> for settings</span>
+<button id="snowToggle" aria-label="Falling snow" aria-pressed="true"><svg aria-hidden="true" viewBox="-11 -11 22 22"><use href="#crystal"/></svg><span id="snowLabel">Snow on</span></button>
+</footer>
+</main>
+<dialog id="settings" aria-labelledby="heading" aria-describedby="hint">
+<h2 id="heading" tabindex="-1" autofocus>Settings</h2>
+<p id="hint"></p>
+<div id="options"></div><p id="notice" role="status"></p>
+</dialog>
+<script>
+const get=id=>document.getElementById(id)
+const box=get('writing'), board=get('board'), pause=get('pause')
+const settings=get('settings'), options=get('options')
+const speeds=[500,750,1000,1500,2000,3000,5000,8000]
+const sections={
+ speed:{title:'Time per key',icon:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',choices:speeds.map(ms=>[ms,durationLabel(ms)])},
+ theme:{title:'Themes',icon:'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 4-12-6-12ZM7 11v1m3-5v1m5-1v1m3 2v1',choices:[
+  ['winter','Christmas','linear-gradient(140deg,#2ba56a,#064823 60%,#ef4264 61%)'],
+  ['coast','Neon Coast','linear-gradient(#612daf,#ff66a8,#ffc14b)'],
+  ['orbit','Star Garden','linear-gradient(130deg,#181950,#825dd4,#84fbff)'],
+  ['reef','Coral Reef','linear-gradient(145deg,#56f7df,#006380 60%,#ff9478 61%)']
+ ]},
+ shape:{title:'Key shapes',icon:'M3 3h7v7H3zM17 3l5 8H12ZM10 17a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 13l5 5-5 5-5-5z',choices:[
+  ['rounded','Rounded','inset(0 round 25%)'],['square','Square','inset(0)'],
+  ['circle','Circle','circle(49%)'],['triangle','Triangle','polygon(50% 0,100% 100%,0 100%)'],
+  ['hex','Hexagon','polygon(24% 0,76% 0,100% 50%,76% 100%,24% 100%,0 50%)'],
+  ['diamond','Diamond','polygon(50% 0,100% 50%,50% 100%,0 50%)']
+ ]},
+ sound:{title:'Sound effects',icon:'M9 17V5l11-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M20 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0',choices:[
+  ['mute','Silent'],['wood','Wood tap'],['bubble','Bubble'],['bell','Chime'],['arcade','Arcade'],['harp','Harp']
+ ]}
+}
+const prefs={speed:1500,theme:'winter',shape:'rounded',sound:'wood',snow:true}
+try{
+ const saved=JSON.parse(localStorage.getItem('scanTypePrefs')||'{}')
+ saved.speed??=Number(localStorage.getItem('scanTypeDelay'))
+ for(const [id,section] of Object.entries(sections)){
+  if(section.choices.some(([value])=>value===saved[id]))prefs[id]=saved[id]
+ }
+ if(typeof saved.snow==='boolean')prefs.snow=saved.snow
+}catch{}
+function savePrefs(){
+ try{localStorage.setItem('scanTypePrefs',JSON.stringify(prefs))}catch{}
+}
+function currentLabel(id){
+ return sections[id].choices.find(([value])=>value===prefs[id])[1]
+}
+function applyPrefs(){
+ document.body.dataset.theme=prefs.theme
+ document.body.dataset.shape=prefs.shape
+ get('themeName').textContent=prefs.theme==='winter'?'Christmas & New Year':currentLabel('theme')
+ get('duration').textContent=durationLabel(prefs.speed)
+ get('winter').classList.toggle('still',!prefs.snow)
+ get('snowToggle').setAttribute('aria-pressed',String(prefs.snow))
+ get('snowLabel').textContent=prefs.snow?'Snow on':'Snow off'
+}
+let audio
+function enableAudio(){
+ if(prefs.sound==='mute')return
+ try{
+  audio??=new (window.AudioContext||window.webkitAudioContext)()
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+ }catch{}
+}
+// Short, locally synthesized sounds. Scanning alone stays silent.
+function playSound(reverse=false){
+ if(prefs.sound==='mute')return
+ enableAudio()
+ try{
+  if(!audio)throw new Error('Audio unavailable')
+  synthesize(reverse)
+ }catch{
+  if(settings.open)get('notice').textContent='This browser does not support sound playback.'
+ }
+}
+function synthesize(reverse){
+ const ratio=reverse ? .75 : 1
+ const start=audio.currentTime
+ function note(type,hz,end,length,volume,offset=0){
+  const wave=audio.createOscillator(), envelope=audio.createGain()
+  const t=start+offset
+  wave.type=type
+  wave.frequency.setValueAtTime(hz*ratio,t)
+  wave.frequency.exponentialRampToValueAtTime(end*ratio,t+length)
+  envelope.gain.setValueAtTime(0,t)
+  envelope.gain.linearRampToValueAtTime(volume,t+.004)
+  envelope.gain.exponentialRampToValueAtTime(.0001,t+length)
+  wave.connect(envelope).connect(audio.destination)
+  wave.start(t)
+  wave.stop(t+length+.01)
+ }
+ switch(prefs.sound){
+  case 'wood':note('triangle',390,215,.105,.18);note('sine',930,530,.047,.05);break
+  case 'bubble':note('sine',310,1380,.16,.17);break
+  case 'bell':note('sine',880,880,.49,.095);note('sine',1320,1320,.33,.045,.045);break
+  case 'arcade':note('square',440,440,.08,.045);note('square',660,660,.1,.035,.055);break
+  case 'harp':note('triangle',330,330,.48,.12);note('sine',494,494,.43,.09,.045);note('sine',659,659,.38,.06,.09);break
+ }
+}
+const holdMs=1000
+let direction=1, optionIndex=0, category=null
+let press=null, holdTimer
+get('snowToggle').onclick=()=>{
+ prefs.snow=!prefs.snow
+ savePrefs()
+ applyPrefs()
+}
+let keys=[], index=0, caps=false, numbers=false, paused=false, timer, feedbackTimer
+const historyStack=[]
+const layouts=[
+ ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],
+ ['1234567890','@#$%&*+-=',"():;/\"'"]
+]
+function build(){
+ board.replaceChildren()
+ keys=[]
+ const rows=layouts[Number(numbers)].map(row=>Array.from(row))
+ rows[1].push('Delete')
+ rows[2].unshift('Caps')
+ rows[2].push('?')
+ rows.push([numbers?'ABC':'123',',','Space','.','New line'])
+ const sizes={Caps:2,Space:4,'New line':2.5,'123':1.5,ABC:1.5}
+ for(const row of rows){
+  const line=document.createElement('div')
+  line.className='row'
+  board.append(line)
+  for(const name of row){
+   const button=document.createElement('button')
+   button.className='key'+(name.length>1?' special':'')
+   button.style.setProperty('--size',sizes[name]||1)
+   button.textContent=name==='Delete'?'⌫':name
+   button.dataset.key=name
+   if(name==='Delete'){
+    button.setAttribute('aria-label','Delete previous character')
+    button.title='Delete previous character'
+   }
+   if(name==='Caps'){
+    button.setAttribute('aria-pressed',String(caps))
+    button.classList.toggle('on',caps)
+   }
+   const position=keys.length
+   button.onclick=()=>{
+    resetGesture()
+    index=position
+    choose(name)
+   }
+   keys.push(button)
+   line.append(button)
+  }
+ }
+}
+function advance(){
+ index=(index+direction+keys.length)%keys.length
+ scan()
+}
+function scan(){
+ clearTimeout(timer)
+ for(const key of document.querySelectorAll('.active'))key.classList.remove('active','frozen','pressed')
+ get('state').textContent=paused?'Paused':direction===1?'Scanning forward →':'← Scanning backward'
+ get('current').textContent=caps?'Uppercase':'Lowercase'
+ if(document.hidden||(!settings.open&&paused))return
+ const key=settings.open?options.children[optionIndex]:keys[index]
+ // Keep settings reachable even when the keyboard is scanning very quickly.
+ const interval=settings.open?Math.max(1500,prefs.speed):prefs.speed
+ key.style.setProperty('--delay',interval+'ms')
+ key.classList.add('active')
+ if(settings.open&&settings.scrollHeight>settings.clientHeight)key.scrollIntoView({block:'nearest'})
+ if(press){
+  key.classList.add('frozen')
+  return
+ }
+ timer=setTimeout(()=>{
+  if(settings.open){
+   optionIndex=(optionIndex+1)%options.children.length
+   scan()
+  }else advance()
+ },interval)
+}
+function remember(){
+ historyStack.push([box.value,box.selectionStart,box.selectionEnd])
+ if(historyStack.length>100)historyStack.shift()
+}
+box.onbeforeinput=remember
+function choose(name){
+ playSound()
+ if(['Caps','123','ABC'].includes(name)){
+  if(name==='Caps')caps=!caps
+  else numbers=!numbers
+  build()
+ }else{
+  let start=box.selectionStart,end=box.selectionEnd
+  if(name==='Delete'&&start===end&&start>0){
+   start-=Array.from(box.value.slice(0,start)).pop().length
+  }
+  const value=({'Delete':'','Space':' ','New line':'\n'})[name]??(caps?name:name.toLowerCase())
+  if(value||start!==end){
+   remember()
+   box.setRangeText(value,start,end,'end')
+   box.scrollTop=box.scrollHeight
+  }
+ }
+ advance()
+}
+get('undo').onclick=()=>{
+ const last=historyStack.pop()
+ if(last){box.value=last[0];box.setSelectionRange(last[1],last[2])}
+}
+get('copy').onclick=async()=>{
+ let result='Copied!'
+ try{await navigator.clipboard.writeText(box.value)}
+ catch{
+  const a=box.selectionStart,b=box.selectionEnd
+  box.select()
+  if(!document.execCommand('copy'))result='Copy failed'
+  box.setSelectionRange(a,b)
+ }
+ get('feedback').textContent=result
+ clearTimeout(feedbackTimer)
+ feedbackTimer=setTimeout(()=>get('feedback').textContent='Copy',1800)
+}
+function updatePause(){
+ pause.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path fill="currentColor" d="'+(paused?'M6 4 19 12 6 20Z':'M6 5h3v14H6zM15 5h3v14h-3z')+'"/></svg>'+(paused?'Resume':'Pause')
+ scan()
+}
+pause.onclick=()=>{resetGesture();paused=!paused;updatePause()}
+function durationLabel(ms){return ms/1000+' sec'}
+function closeSettings(){
+ settings.close()
+ category=null
+ scan()
+}
+function updateHint(){
+ if(!settings.open)return
+ get('hint').textContent=press?'Release Enter to start scanning.':
+  category==='sound'?'Select a sound to hear it. Hold Enter to finish.':
+  'Tap Enter to select. Hold Enter to finish.'
+}
+function menuButton(label,action,style=''){
+ const button=document.createElement('button')
+ button.className=style
+ const text=document.createElement('span')
+ text.className='choice'
+ text.textContent=label
+ button.append(text)
+ button.onclick=action
+ options.append(button)
+ return button
+}
+function showMenu(id=null){
+ category=id
+ optionIndex=0
+ get('heading').textContent=id?sections[id].title:'Settings'
+ get('notice').textContent=''
+ options.replaceChildren()
+ if(!id){
+  for(const [key,section] of Object.entries(sections)){
+   const button=menuButton(section.title,()=>showMenu(key),'category')
+   button.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+section.icon+'"/></svg>')
+   const value=document.createElement('small')
+   value.textContent=currentLabel(key)
+   button.append(value)
+  }
+ }else{
+  for(const [value,label,sample] of sections[id].choices){
+   const button=menuButton(label,()=>{
+    prefs[id]=value
+    applyPrefs()
+    savePrefs()
+    if(id==='speed'){closeSettings();return}
+    for(const item of options.querySelectorAll('[aria-pressed]')){
+     item.setAttribute('aria-pressed',String(item===button))
+    }
+    if(id==='sound')playSound()
+    // Keep the page open for comparisons, with Done next for switch users.
+    optionIndex=options.children.length-1
+    scan()
+   })
+   button.setAttribute('aria-pressed',String(prefs[id]===value))
+   if(sample){
+    const icon=document.createElement('span')
+    icon.setAttribute('aria-hidden','true')
+    icon.className=id==='theme'?'swatch':'sample'
+    if(id==='theme')icon.style.background=sample
+    else icon.style.clipPath=sample
+    button.prepend(icon)
+   }
+  }
+  menuButton('Back',()=>showMenu(),'exit')
+ }
+ menuButton('Done',closeSettings,id?'exit':'exit wide')
+ if(!settings.open)settings.showModal()
+ else get('heading').focus({preventScroll:true})
+ settings.scrollTop=0
+ updateHint()
+ scan()
+}
+settings.oncancel=event=>{event.preventDefault();resetGesture();closeSettings()}
+get('openSettings').onclick=()=>{resetGesture();showMenu()}
+applyPrefs()
+
+function resetGesture(){
+ clearTimeout(holdTimer)
+ press=null
+}
+function interrupt(){
+ resetGesture()
+ updateHint()
+ scan()
+}
+window.addEventListener('blur',interrupt)
+document.addEventListener('visibilitychange',interrupt)
+document.addEventListener('keydown',event=>{
+ if(event.isComposing)return
+ if(event.key==='Backspace'){
+  event.preventDefault()
+  if(event.repeat||press)return
+  if(settings.open){
+   if(category)showMenu()
+   else closeSettings()
+   return
+  }
+  direction*=-1
+  advance()
+  playSound(true)
+  return
+ }
+ if(event.key!=='Enter')return
+ event.preventDefault()
+ if(event.repeat||press)return
+ enableAudio()
+ // Lock the target on keydown, even at the end of its time slot.
+ clearTimeout(timer)
+ press={held:false}
+ document.querySelector('.active')?.classList.add('frozen','pressed')
+ holdTimer=setTimeout(()=>{
+  press.held=true
+  if(settings.open)closeSettings()
+  else showMenu()
+ },holdMs)
+})
+document.addEventListener('keyup',event=>{
+ if(event.key!=='Enter'||!press)return
+ event.preventDefault()
+ clearTimeout(holdTimer)
+ const {held}=press
+ press=null
+ if(held){
+  updateHint()
+  scan()
+ }else if(settings.open){
+  options.children[optionIndex].click()
+ }else if(paused){
+  paused=false
+  updatePause()
+ }else{
+  choose(keys[index].dataset.key)
+ }
+})
+build()
+updatePause()
+</script>
+</html>
