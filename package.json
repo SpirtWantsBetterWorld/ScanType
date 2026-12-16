@@ -1,0 +1,52 @@
+{
+  "name": "scantype",
+  "productName": "ScanType",
+  "version": "1.0.0",
+  "author": "ScanType contributors",
+  "description": "A switch-accessible scanning keyboard",
+  "license": "MIT",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prestart": "node verify-electron.cjs",
+    "prebuild": "node verify-electron.cjs",
+    "start": "electron .",
+    "build": "electron-builder --win portable --x64 --publish never && node checksum.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "org.scantype.desktop",
+    "files": [
+      "main.cjs",
+      "ScanType.html",
+      "ScanType.ico",
+      "LICENSE"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "ScanType.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker",
+      "signAndEditExecutable": true
+    },
+    "portable": {
+      "artifactName": "ScanType.exe",
+      "requestExecutionLevel": "user"
+    }
+  },
+  "overrides": {
+    "app-builder-lib@26.18.1": {
+      "semver@~7.7.3": "7.8.6"
+    }
+  }
+}
