@@ -22,10 +22,8 @@
 ScanType is a free and open-source scanning keyboard designed to help people with limited mobility communicate using minimal physical input. Our goal is to make assistive technology accessible, customizable and enjoyable without expensive hardware, subscriptions or mandatory internet connections.
 
 **Accessibility should be available to everyone.**
-
 ## Preview
-
-![ScanType application preview](screenshot.png)
+<img width="1919" height="1079" alt="ScanType 1 0 0" src="https://github.com/user-attachments/assets/a4a574f7-f019-4ce4-ab18-fe2e3cf03a54" />
 
 ## Features
 
