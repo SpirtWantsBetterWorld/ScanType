@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-govBF7lVP+9TAyAQuUc4cS1Z6XEn1ASqWMD2DV6JaAg=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5k9h+r+MPjSyJJuSE+kB5zhfmUgbCvSQ8eAzDNjeQuI=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ScanType • Accessible keyboard</title>
 <style>
 *{box-sizing:border-box}
@@ -177,7 +177,7 @@ body[data-gaze=active] .gaze-target{outline:4px solid var(--ring);outline-offset
 #gazeCalibration{position:fixed;inset:0;background:#101722;color:#f4f8ff;z-index:999999;text-align:center;pointer-events:auto}
 #gazeCalibration p{position:absolute;left:15%;right:15%;top:2%;font-size:clamp(15px,2vw,22px)}
 #gazeCalibration small{position:absolute;left:10%;right:10%;bottom:2%;font-size:16px}
-#gazeCalDot{position:absolute;width:62px;height:62px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #fff;background:conic-gradient(#71e5df var(--gaze-progress,0%),#4b5c70 0)}
+#gazeCalDot{position:absolute;width:76px;height:76px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #fff;background:conic-gradient(#71e5df var(--gaze-progress,0%),#4b5c70 0)}
 #gazeCalDot:before{content:'';position:absolute;inset:38%;border-radius:50%;background:white}
 </style>
 <body data-theme="winter" data-shape="rounded">
@@ -324,7 +324,7 @@ body[data-gaze=active] .gaze-target{outline:4px solid var(--ring);outline-offset
 <button id="snowToggle" aria-label="Falling snow" aria-pressed="true"><svg aria-hidden="true" viewBox="-11 -11 22 22"><use href="#crystal"/></svg><span id="snowLabel">Snow on</span></button>
 </footer>
 </main>
-<div id="gazeCalibration" role="dialog" aria-label="Gaze calibration" hidden><p id="gazeCalText" role="status"></p><div id="gazeCalDot"></div><small>Look at each target. Looking away for 12 seconds turns the camera off. Enter cancels.</small></div>
+<div id="gazeCalibration" role="dialog" aria-label="Gaze calibration" hidden><p id="gazeCalText" role="status"></p><div id="gazeCalDot"></div><small>Blink normally. Tracking pauses without losing your progress. Look away for 12 seconds to turn the camera off. Enter cancels.</small></div>
 <dialog id="settings" aria-labelledby="heading" aria-describedby="hint">
 <h2 id="heading" tabindex="-1" autofocus>Settings</h2>
 <p id="hint"></p>
@@ -1565,7 +1565,7 @@ function irisFeatures(l){
   const top=(l[upper].x-u.x)*bx+(l[upper].y-u.y)*by
   const bottom=(l[lower].x-u.x)*bx+(l[lower].y-u.y)*by
   const aperture=Math.abs(bottom-top)/w
-  if(aperture<.085||aperture>.65||x/w<-.12||x/w>1.12)return null
+  if(aperture<.055||aperture>.65||x/w<-.12||x/w>1.12)return null
   return {x:x/w-.5,y:(y-(top+bottom)/2)/w,cx:(u.x+v.x)/2,cy:(u.y+v.y)/2,width:w,aperture}
  }
  const a=eye(33,133,159,145,468),b=eye(362,263,386,374,473)
@@ -1575,7 +1575,7 @@ function irisFeatures(l){
  const nose=l[1],headX=(nose.x-(a.cx+b.cx)/2)/separation,headY=(nose.y-(a.cy+b.cy)/2)/separation
  const f=[1,(a.x+b.x)/2,(a.y+b.y)/2,headX,headY]
  if(!f.every(Number.isFinite)||Math.abs(a.x-b.x)>.26)return null
- return {features:f,quality:Math.min(1,Math.min(a.aperture,b.aperture)/.15),scale:separation}
+ return {features:f,quality:Math.min(1,Math.min(a.aperture,b.aperture)/.12),scale:separation}
 }
 function solveLinear(A,b){
  A=A.map((r,i)=>[...r,b[i]])
@@ -1596,7 +1596,7 @@ function calibrateGaze(samples){
  const center=Array.from({length:features},(_,i)=>i===0?0:samples.reduce((s,r)=>s+r.f[i],0)/samples.length)
  const spread=center.map((_,i)=>i===0?1:Math.max(.008,Math.sqrt(samples.reduce((s,r)=>s+(r.f[i]-center[i])**2,0)/samples.length)))
  const A=Array.from({length:features},()=>Array(features).fill(0)),x=Array(features).fill(0),y=Array(features).fill(0)
- for(let i=1;i<features;i++)A[i][i]=.025
+ for(let i=1;i<features;i++)A[i][i]=i<=2?.065:.32
  for(const sample of samples){
   const normalized=sample.f.map((v,i)=>(v-center[i])/spread[i])
   for(let i=0;i<features;i++){x[i]+=normalized[i]*sample.x;y[i]+=normalized[i]*sample.y;for(let j=0;j<features;j++)A[i][j]+=normalized[i]*normalized[j]}
@@ -1610,6 +1610,43 @@ function predictGaze(model,features){
  return {x:n.reduce((s,v,i)=>s+v*model.x[i],0),y:n.reduce((s,v,i)=>s+v*model.y[i],0)}
 }
 function medianFeatures(rows){return rows[0].map((_,i)=>{const a=rows.map(r=>r[i]).sort((a,b)=>a-b);return a[Math.floor(a.length/2)]})}
+// Blink-tolerant point capture. Only real, usable observations count.
+class CalibrationCapture{
+ constructor(){this.rows=[];this.last=0;this.validMs=0;this.started=null;this.progress=0;this.rejected=0}
+ add(feature,now){
+  if(this.started===null)this.started=now
+  if(!feature||feature.quality<.40||!feature.features?.every(Number.isFinite)){
+   this.last=0
+   return {state:'pause',progress:this.progress}
+  }
+  if(now-this.started<180){this.last=0;return {state:'settle',progress:this.progress}}
+  const elapsed=this.last?Math.min(85,Math.max(0,now-this.last)):0
+  this.last=now;this.validMs+=elapsed;this.rows.push(feature.features)
+  if(this.rows.length>32)this.rows.shift()
+  this.progress=Math.min(1,Math.min(this.validMs/360,this.rows.length/7))
+  if(this.rows.length<7||this.validMs<360)return {state:'capture',progress:this.progress}
+  const median=medianFeatures(this.rows)
+  // Ignore brief blink artefacts and isolated jitter, but require a stable majority.
+  const good=this.rows.filter(r=>Math.abs(r[1]-median[1])<=.050&&Math.abs(r[2]-median[2])<=.035)
+  if(good.length>=Math.max(5,Math.ceil(this.rows.length*.65))){
+   const med=medianFeatures(good)
+   return {state:'complete',progress:1,features:med}
+  }
+  // Keep a moving window rather than forcing a full point reset.
+  this.rejected++;this.rows=this.rows.slice(-8);this.validMs=Math.min(this.validMs,200);this.progress=Math.min(.65,this.rows.length/12)
+  return {state:'unstable',progress:this.progress}
+ }
+}
+function calibrationLayout(bounds,w,h,count){
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
+ const x0=clamp((bounds.left+35)/w,.12,.39),x1=clamp((bounds.right-35)/w,.61,.88)
+ const y0=clamp((bounds.top+30)/h,.16,.32),y1=clamp((bounds.bottom-25)/h,.60,.84)
+ const map=([u,v])=>[x0+(x1-x0)*u,y0+(y1-y0)*v]
+ const five=[[.05,.05],[.95,.05],[.5,.5],[.05,.95],[.95,.95]]
+ const nine=[[.05,.05],[.5,.05],[.95,.05],[.95,.5],[.5,.5],[.05,.5],[.05,.95],[.5,.95],[.95,.95]]
+ const advanced=[[.05,.05],[.35,.05],[.65,.05],[.95,.05],[.95,.5],[.65,.5],[.35,.5],[.05,.5],[.05,.95],[.35,.95],[.65,.95],[.95,.95],[.5,.28],[.5,.72]]
+ return {points:(count===5?five:count===9?nine:advanced).map(map),verify:(count===5?[[.28,.30],[.72,.70]]:[[.28,.30],[.72,.30],[.5,.73]]).map(map)}
+}
 class DwellSelection{
  constructor(){this.reset()}
  reset(){this.target=null;this.since=0;this.lastGood=0;this.lock=null;this.progress=0;this.point=null;this.firedAt=0}
@@ -1661,7 +1698,7 @@ const gaze={
  load(){
   this.settings=profile.gaze.prefs;document.body.style.setProperty('--gaze-scale',this.settings.targetScale)
   try{const c=JSON.parse(localStorage.getItem('scanTypeGazeCalibrationV1')||'null')
-   if(c&&c.version===1&&c.viewport&&Math.abs(c.viewport.w/innerWidth-1)<.12&&Math.abs(c.viewport.h/innerHeight-1)<.12&&validGazeModel(c.model)){this.model=c.model;this.calibratedViewport=c.viewport}
+   if(c&&c.version===2&&c.viewport&&Math.abs(c.viewport.w/innerWidth-1)<.12&&Math.abs(c.viewport.h/innerHeight-1)<.12&&validGazeModel(c.model)){this.model=c.model;this.calibratedViewport=c.viewport}
   }catch{}
   this.updateUI('Camera off')
  },
@@ -1676,7 +1713,7 @@ const gaze={
  async start(mode){
   if(!window.scanTypeDesktop?.allowGazeCamera){view('Eye tracking unavailable in standalone HTML',[['Return',closeSettings]],'Use the local Windows development application. No model is downloaded at runtime.');return}
   if(this.starting)return
-  if(this.running){this.mode=mode;this.dwell.reset();this.updateUI('Camera on · '+mode);closeSettings();return}
+  if(this.running){this.mode=mode;this.dwell.reset();this.updateUI('Camera on · '+mode);closeSettings();if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5);return}
   this.settings=profile.gaze.prefs;document.body.style.setProperty('--gaze-scale',this.settings.targetScale);this.mode=mode;this.starting=true;this.updateUI('Preparing local eye model…')
   closeSettings();resetGesture()
   try{
@@ -1695,7 +1732,7 @@ const gaze={
    this.running=true;this.starting=false;this.paused=false;this.lastVideo=-1;this.lastLost=performance.now();this.lastActivation=0;this.count=0;this.elapsed=0
    this.worker.onmessage=e=>{const m=e.data;this.busy=false;if(m.type==='error'){this.stop('Eye model error: '+m.message);return}if(m.type==='result'){this.count++;this.elapsed+=m.inferenceMs;this.accept(m.feature,performance.now())}}
    this.updateUI('Camera on · '+mode)
-   if(!this.model)this.calibrate(9)
+   if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5)
    this.loop()
   }catch(error){if(!this.starting&&!this.running)return;await this.stop('Eye tracking could not start');view('Eye tracking unavailable',[['Try again',()=>openGazeSettings()],['Use Precision Sweep',closeSettings]],String(error.message))}
  },
@@ -1718,62 +1755,80 @@ const gaze={
   catch{this.busy=false;this.accept(null,performance.now())}
  },
  pause(){this.paused=!this.paused;const locked=this.dwell.lock;this.dwell.reset();this.dwell.lock=locked;this.cache=null;this.clearTarget();this.updateUI(this.paused?'Camera on · gaze paused':'Camera on · '+this.mode)},
- calibrate(points){
+ calibrate(points=5){
   if(!this.running)return
   closeSettings();this.dwell.reset();this.clearTarget();this.point=null
-  const five=[[.12,.12],[.88,.12],[.5,.5],[.12,.88],[.88,.88]]
-  const nine=[[.12,.12],[.5,.12],[.88,.12],[.88,.5],[.5,.5],[.12,.5],[.12,.88],[.5,.88],[.88,.88]]
-  const advanced=[[.15,.15],[.38,.15],[.62,.15],[.85,.15],[.85,.5],[.62,.5],[.38,.5],[.15,.5],[.15,.85],[.38,.85],[.62,.85],[.85,.85],[.5,.32],[.5,.68]]
-  this.calibration={points:points===5?five:points===9?nine:advanced,verify:[[.3,.32],[.72,.32],[.52,.72]],samples:[],valid:[],index:0,rows:[],started:0,phase:'fit',retries:0}
+  const bounds=document.querySelector('main').getBoundingClientRect()
+  const layout=calibrationLayout(bounds,innerWidth,innerHeight,points)
+  this.calibration={...layout,samples:[],valid:[],index:0,capture:new CalibrationCapture(),phase:'fit',retries:0}
   get('gazeCalibration').hidden=false;this.drawCalibration()
  },
  recalibratePoint(index){
   if(!this.running||!this.calibrationData)return
   closeSettings();const data=this.calibrationData
-  this.calibration={points:data.points,samples:data.samples.map(s=>({...s,f:[...s.f]})),verify:[[.3,.32],[.72,.32],[.52,.72]],valid:[],index,rows:[],started:0,phase:'fit',retries:0,single:index}
+  this.calibration={points:data.points,samples:data.samples.map(s=>({...s,f:[...s.f]})),verify:data.verify||calibrationLayout(document.querySelector('main').getBoundingClientRect(),innerWidth,innerHeight,5).verify,valid:[],index,capture:new CalibrationCapture(),phase:'fit',retries:0,single:index}
   this.clearTarget();this.dwell.reset();get('gazeCalibration').hidden=false;this.drawCalibration()
  },
  drawCalibration(){
   const c=this.calibration,p=(c.phase==='fit'?c.points:c.verify)[c.index]
   const dot=get('gazeCalDot');dot.style.left=p[0]*100+'%';dot.style.top=p[1]*100+'%';dot.style.setProperty('--gaze-progress','0%')
-  get('gazeCalText').textContent=(c.phase==='fit'?'Calibration':'Validation')+' '+(c.index+1)+'/'+(c.phase==='fit'?c.points.length:c.verify.length)+' — keep looking at the target.'
+  this.calibrationHint('Look at the dot. Blink normally.')
+ },
+ calibrationHint(message){
+  const c=this.calibration;if(!c)return
+  const label=(c.phase==='fit'?'Calibration':'Validation')+' '+(c.index+1)+'/'+(c.phase==='fit'?c.points.length:c.verify.length)+' · '+message
+  const element=get('gazeCalText');if(element.textContent!==label)element.textContent=label
+ },
+ storeCalibration(c,error,switchOnly=false){
+  this.model={...c.model,validationError:error,switchOnly};this.calibratedViewport={w:innerWidth,h:innerHeight}
+  this.calibrationData={points:c.points.map(p=>[...p]),verify:c.verify.map(p=>[...p]),samples:c.samples.map(s=>({x:s.x,y:s.y,f:[...s.f]}))}
+  const mode=switchOnly?'switch':this.mode
+  if(profile.gaze[mode])profile.gaze[mode].validationErrorPPM=Math.round(error*1000000)
+  saveProfile(true)
+  try{const saved={version:2,viewport:{w:innerWidth,h:innerHeight},model:this.model,created:Date.now()};localStorage.setItem('scanTypeGazeCalibrationV1',JSON.stringify(saved));const list=JSON.parse(localStorage.getItem('scanTypeGazeCalibrationProfilesV1')||'[]');localStorage.setItem('scanTypeGazeCalibrationProfilesV1',JSON.stringify([saved,...list.filter(v=>v.viewport.w!==innerWidth||v.viewport.h!==innerHeight)].slice(0,5)))}catch{}
+  this.calibration=null;get('gazeCalibration').hidden=true;this.dwell.reset();this.clearTarget()
  },
  calibrationSample(feature,now){
   const c=this.calibration;if(!c)return
-  if(!feature||feature.quality<.65){c.rows=[];c.started=0;get('gazeCalText').textContent='Eyes not reliably visible. Reposition, then look at the target. Look away for 12 seconds to turn camera off.';return}
-  if(!c.started){c.started=now;c.rows=[]}
-  if(now-c.started<550)return
-  c.rows.push(feature.features)
-  const duration=now-c.started-550
-  get('gazeCalDot').style.setProperty('--gaze-progress',Math.min(100,duration/11)+'%')
-  if(duration<1150||c.rows.length<9)return
-  const med=medianFeatures(c.rows)
-  const noise=Math.max(...[1,2].map(i=>Math.sqrt(c.rows.reduce((n,r)=>n+(r[i]-med[i])**2,0)/c.rows.length)))
-  if(noise>.045){c.started=0;c.rows=[];get('gazeCalText').textContent='Point was unstable — hold your gaze and retry this point.';return}
+  const result=c.capture.add(feature,now)
+  get('gazeCalDot').style.setProperty('--gaze-progress',Math.round(result.progress*100)+'%')
+  if(result.state==='pause'){this.calibrationHint('Paused — blink and look back. Progress is kept.');return}
+  if(result.state==='unstable'){this.calibrationHint('Reading is unsteady. Rest, then look at the dot.');return}
+  this.calibrationHint('Look at the dot. Blink normally.')
+  if(result.state!=='complete')return
   const p=(c.phase==='fit'?c.points:c.verify)[c.index]
-  if(c.phase==='fit')c.samples[c.index]={x:p[0],y:p[1],f:med}
-  else{const prediction=predictGaze(c.model,med);c.valid.push(Math.hypot(prediction.x-p[0],prediction.y-p[1]))}
+  if(c.phase==='fit')c.samples[c.index]={x:p[0],y:p[1],f:result.features}
+  else{const prediction=predictGaze(c.model,result.features);c.valid.push(Math.hypot(prediction.x-p[0],prediction.y-p[1]))}
   if(c.single!==undefined&&c.phase==='fit'){c.single=undefined;c.index=c.points.length}else c.index++
-  c.rows=[];c.started=0
+  c.capture=new CalibrationCapture()
   if(c.phase==='fit'&&c.index===c.points.length){
    try{c.model=calibrateGaze(c.samples);c.phase='validate';c.index=0;c.valid=[]}catch{c.index=0;c.samples=[]}
   }else if(c.phase==='validate'&&c.index===c.verify.length){
    const error=Math.sqrt(c.valid.reduce((n,v)=>n+v*v,0)/c.valid.length)
-   if(error>.095||c.model.error>.085){
-    c.retries++;if(c.retries>=2){this.calibration=null;get('gazeCalibration').hidden=true;this.stop('Calibration accuracy too low');view('Calibration needs adjustment',[['Retry 9-point',()=>this.start(this.mode==='switch'?'switch':'direct')],['Use Precision Sweep',closeSettings]],'Validation error was '+(error*100).toFixed(1)+'% of screen. Adjust lighting or camera position.');return}
-    // Recollect the worst fitted target rather than discarding all data.
-    let worst=0,largest=-1;c.samples.forEach((s,i)=>{const p=predictGaze(c.model,s.f);const e=Math.hypot(p.x-s.x,p.y-s.y);if(e>largest){largest=e;worst=i}})
-    c.phase='fit';c.index=worst;c.samples=c.samples.slice(0,worst);c.valid=[]
-   }else{
-    this.model=c.model;this.calibratedViewport={w:innerWidth,h:innerHeight};this.calibrationData={points:c.points.map(p=>[...p]),samples:c.samples.map(s=>({x:s.x,y:s.y,f:[...s.f]}))};profile.gaze[this.mode].validationErrorPPM=Math.round(error*1000000);saveProfile(true);this.calibration=null;get('gazeCalibration').hidden=true
-    try{const saved={version:1,viewport:{w:innerWidth,h:innerHeight},model:this.model,created:Date.now()};localStorage.setItem('scanTypeGazeCalibrationV1',JSON.stringify(saved));const list=JSON.parse(localStorage.getItem('scanTypeGazeCalibrationProfilesV1')||'[]');localStorage.setItem('scanTypeGazeCalibrationProfilesV1',JSON.stringify([saved,...list.filter(v=>v.viewport.w!==innerWidth||v.viewport.h!==innerHeight)].slice(0,5)))}catch{}
-    this.updateUI('Camera on · calibrated');this.dwell.reset();return
+   if(error<=.095&&c.model.error<=.085){
+    this.storeCalibration(c,error);this.updateUI('Camera on · calibrated');return
    }
+   if(c.retries===0){
+    // Retake one target nearest the worst independent validation point; preserve every other sample.
+    c.retries++
+    const bad=c.verify[c.valid.indexOf(Math.max(...c.valid))]
+    let nearest=0,distance=Infinity
+    c.points.forEach((p,i)=>{const d=Math.hypot(p[0]-bad[0],p[1]-bad[1]);if(d<distance){distance=d;nearest=i}})
+    c.phase='fit';c.index=nearest;c.single=nearest;c.valid=[];this.drawCalibration();return
+   }
+   // No indefinite loops. A less precise result is never silently accepted for dwell.
+   const requested=this.mode,moderate=error<=.18&&c.model.error<=.14
+   const message='Validation error: '+(error*100).toFixed(1)+'% of screen. Direct dwell needs a more precise result. Take a break; your writing is saved.'
+   this.stop('Calibration ended — accuracy limited')
+   const choices=[]
+   if(moderate)choices.push(['Use Gaze + Switch (confirmation required)',()=>{this.mode='switch';this.storeCalibration(c,error,true);this.mode='off';profile.gaze.prefs.targetScale=Math.max(profile.gaze.prefs.targetScale,1.3);saveProfile(true);this.start('switch')}])
+   choices.push(['Retry quick 5-point calibration',()=>{this.model=null;this.start(requested)}],['Return to Precision Sweep',closeSettings])
+   view('Calibration needs adjustment',choices,message);return
   }
   this.drawCalibration()
  },
  accept(feature,now){
-  if(feature&&feature.quality>=.55){this.lastLost=now;this.latest=feature;this.quality=feature.quality}
+  if(feature&&feature.quality>=(this.calibration ? .40 : .55)){this.lastLost=now;this.latest=feature;this.quality=feature.quality}
   else{this.latest=null;this.point=null;this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();if(now-this.lastLost>12000){this.stop('Camera stopped after tracking loss');return}this.updateUI('Camera on · eyes not tracked')}
   if(this.calibration){this.calibrationSample(feature,now);return}
   if(!feature||!this.model||document.hidden||!document.hasFocus()||feature.quality<.55){return}
@@ -1832,7 +1887,7 @@ const gaze={
   return true
  }
 }
-function validGazeModel(m){return m&&['center','spread','x','y'].every(k=>Array.isArray(m[k])&&m[k].length===5&&m[k].every(v=>Number.isFinite(v)&&Math.abs(v)<1000))&&m.spread.every(v=>v>.0001)&&Number.isFinite(m.error)&&m.error<=.085}
+function validGazeModel(m){return m&&['center','spread','x','y'].every(k=>Array.isArray(m[k])&&m[k].length===5&&m[k].every(v=>Number.isFinite(v)&&Math.abs(v)<1000))&&m.spread.every(v=>v>.0001)&&Number.isFinite(m.error)&&Number.isFinite(m.validationError)&&(m.switchOnly?m.error<=.14&&m.validationError<=.18:m.error<=.085&&m.validationError<=.095)}
 function openGazeSettings(){
  const gp=profile.gaze.prefs
  const actions=[
@@ -1848,7 +1903,7 @@ function openGazeSettings(){
  actions[4]=['Smoothing',()=>view('Gaze smoothing',[...[.2,.35,.55,.75].map(n=>[Math.round(n*100)+'%',()=>{gp.smoothing=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])]
  if(gaze.running&&gaze.calibrationData)actions.splice(2,0,['Recalibrate individual point',()=>view('Recalibrate point',[...gaze.calibrationData.points.map((p,i)=>['Point '+(i+1),()=>gaze.recalibratePoint(i)]),['Back',openGazeSettings]])])
  if(gaze.running)actions.splice(2,0,['Calibrate 5 points',()=>gaze.calibrate(5)],['Calibrate 9 points',()=>gaze.calibrate(9)],['Advanced 14 points',()=>gaze.calibrate(14)],['Guided gaze practice',()=>startGuided(false)])
- actions.splice(actions.length-2,0,['Forget saved calibration',()=>view('Forget local calibration?',[['Keep calibration',openGazeSettings],['Confirm',()=>{localStorage.removeItem('scanTypeGazeCalibrationV1');localStorage.removeItem('scanTypeGazeCalibrationProfilesV1');gaze.model=null;gaze.calibrationData=null;if(gaze.running)gaze.calibrate(9);else openGazeSettings()}]],'This deletes local calibration coefficients only, not your writing.')])
+ actions.splice(actions.length-2,0,['Forget saved calibration',()=>view('Forget local calibration?',[['Keep calibration',openGazeSettings],['Confirm',()=>{localStorage.removeItem('scanTypeGazeCalibrationV1');localStorage.removeItem('scanTypeGazeCalibrationProfilesV1');gaze.model=null;gaze.calibrationData=null;if(gaze.running)gaze.calibrate(5);else openGazeSettings()}]],'This deletes local calibration coefficients only, not your writing.')])
  view('Eye tracking',actions,'Camera is activated only by an explicit selection. All frames are analyzed locally in a worker, never recorded or uploaded. Calibration is device-specific. Webcam gaze is less precise than dedicated infrared hardware.')
 }
 
@@ -1862,7 +1917,7 @@ get('gazeStop').onclick=()=>gaze.stop()
 window.addEventListener('pagehide',()=>{if(gaze.running||gaze.starting)gaze.stop()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gaze.running){gaze.dwell.reset();gaze.clearTarget();gaze.stop('Camera stopped when window was hidden')}})
 window.addEventListener('blur',()=>{if(gaze.running){gaze.dwell.reset();gaze.clearTarget()}})
-window.addEventListener('resize',()=>{if(gaze.running&&!gaze.calibration){gaze.cache=null;gaze.dwell.reset();if(!gaze.model||gaze.calibratedViewport&&(Math.abs(gaze.calibratedViewport.w/innerWidth-1)>.12||Math.abs(gaze.calibratedViewport.h/innerHeight-1)>.12))gaze.calibrate(9)}})
+window.addEventListener('resize',()=>{if(gaze.running&&!gaze.calibration){gaze.cache=null;gaze.dwell.reset();if(!gaze.model||gaze.calibratedViewport&&(Math.abs(gaze.calibratedViewport.w/innerWidth-1)>.12||Math.abs(gaze.calibratedViewport.h/innerHeight-1)>.12))gaze.calibrate(5)}})
 if(window.scanTypeDesktop?.onClose)window.scanTypeDesktop.onClose(async()=>{
  try{
   if(textPrompt)endTextPrompt(false)

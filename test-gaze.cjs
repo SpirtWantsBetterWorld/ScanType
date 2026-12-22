@@ -24,7 +24,7 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
@@ -40,6 +40,22 @@ assert.equal(d.update(q,pt,true,1400,800,'direct'),null)
 for(let i=1500;i<=2400;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
 d.update('W',pt,true,2500,800,'switch');d.update('W',pt,true,2650,800,'switch');assert.equal(d.confirm(2650),'W');assert.equal(d.confirm(2700),null)
 console.log('GAZE CORE PASS: calibrated regression; dwell; repeat lock; loss; switch')
+const capture=new CalibrationCapture(),feat={quality:.48,features:[1,.12,.05,.02,.01]}
+let result
+for(let t=1000;t<=1420;t+=60)result=capture.add(feat,t)
+const before=capture.progress
+assert.ok(before>0&&before<1)
+for(let t=1480;t<=1780;t+=60){const paused=capture.add(null,t);assert.equal(paused.state,'pause');assert.equal(paused.progress,before)}
+for(let t=1840;t<=2400;t+=60){result=capture.add(feat,t);if(result.state==='complete')break}
+assert.equal(result.state,'complete');assert.equal(result.progress,1)
+const unusable=new CalibrationCapture()
+for(let t=0;t<3000;t+=100)assert.notEqual(unusable.add({quality:.2,features:feat.features},t).state,'complete')
+const layout=calibrationLayout({left:430,right:1490,top:40,bottom:850},1920,1010,5)
+assert.equal(layout.points.length,5);assert.equal(layout.verify.length,2);assert.ok(layout.points.every(([x,y])=>x>.2&&x<.8&&y>.15&&y<.85))
+const clean=new CalibrationCapture();let firstComplete=0
+for(let t=1000;t<2000;t+=50){const r=clean.add(feat,t);if(r.state==='complete'){firstComplete=t-1000;break}}
+assert.ok(firstComplete>=500&&firstComplete<=650,firstComplete)
+console.log('CALIBRATION PASS: paused through blinking at '+Math.round(before*100)+'%, resumed without reset; clean point '+firstComplete+' ms; five fit + two validation targets; no low-quality acceptance')
 if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursive:true,force:true});process.exit(0)}
 ;(async()=>{
  try{
