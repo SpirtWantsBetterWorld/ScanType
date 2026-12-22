@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RZNsIScVX2r/6wKGYZIqkl838IatCcoHMdypltdoNZE=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dhyXORTrlQf4WS46/FmdnjwH/KKhhrOROgO/Lt6lHuY=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ScanType • Accessible keyboard</title>
 <style>
 *{box-sizing:border-box}
@@ -338,7 +338,7 @@ body[data-gaze=active] .gaze-target{outline:4px solid var(--ring);outline-offset
 <div class="check" style="left:25%;top:34%"></div><div class="check" style="left:50%;top:34%"></div><div class="check" style="left:75%;top:34%"></div>
 <div class="check" style="left:25%;top:52%"></div><div class="check" style="left:50%;top:52%"></div><div class="check" style="left:75%;top:52%"></div>
 <div class="check" style="left:25%;top:70%"></div><div class="check" style="left:50%;top:70%"></div><div class="check" style="left:75%;top:70%"></div>
-<div id="gazePreviewDot" hidden></div><footer><button id="gazePreviewRetry">Retry calibration</button><button id="gazePreviewSwitch" hidden>Use Gaze + Switch</button><button id="gazePreviewExit">End preview (Enter)</button></footer></div>
+<div id="gazePreviewDot" hidden></div><footer><button id="gazePreviewAlign">Correct position (3 points)</button><button id="gazePreviewRetry">Full recalibration</button><button id="gazePreviewDirect" hidden>Use direct gaze</button><button id="gazePreviewSwitch" hidden>Use Gaze + Switch</button><button id="gazePreviewExit">End preview (Enter)</button></footer></div>
 <div id="gazeCalibration" role="dialog" aria-label="Gaze calibration" hidden><p id="gazeCalText" role="status"></p><div id="gazeCalDot"></div><small>Blink normally. Tracking pauses without losing your progress. Look away for 12 seconds to turn the camera off. Enter cancels.</small></div>
 <dialog id="settings" aria-labelledby="heading" aria-describedby="hint">
 <h2 id="heading" tabindex="-1" autofocus>Settings</h2>
@@ -1667,6 +1667,27 @@ function predictGaze(model,features){
  const n=model.center.map((v,i)=>(features[i]-v)/model.spread[i])
  return {x:n.reduce((s,v,i)=>s+v*model.x[i],0),y:n.reduce((s,v,i)=>s+v*model.y[i],0)}
 }
+// Re-align an already directional model against three fresh, known targets.
+// Independent axis gains and offsets are fit in SCREEN space, not from
+// noisy extra facial variables. The held-out points are never used here.
+function refineGazeAlignment(base,samples){
+ if(samples.length!==3)throw Error('Three alignment targets required')
+ const observed=samples.map(s=>predictGaze(base,s.f))
+ const result={...base,x:[...base.x],y:[...base.y]}
+ for(const axis of ['x','y']){
+  const mean=a=>a.reduce((sum,v)=>sum+v,0)/a.length
+  const a=observed.map(p=>p[axis]),b=samples.map(p=>p[axis]),ma=mean(a),mb=mean(b)
+  const variance=a.reduce((sum,v)=>sum+(v-ma)**2,0)
+  if(variance<.008)throw Error('Not enough gaze movement')
+  const gain=a.reduce((sum,v,i)=>sum+(v-ma)*(b[i]-mb),0)/variance
+  const bias=mb-gain*ma
+  if(!Number.isFinite(gain)||gain<.45||gain>2.2||Math.abs(bias)>.65)throw Error('Alignment is unreliable')
+  result[axis]=base[axis].map(v=>v*gain)
+  result[axis][0]+=bias/((1-result.center[0])/result.spread[0])
+ }
+ result.error=Math.sqrt(samples.reduce((sum,s)=>{const p=predictGaze(result,s.f);return sum+(p.x-s.x)**2+(p.y-s.y)**2},0)/samples.length)
+ return result
+}
 function medianFeatures(rows){return rows[0].map((_,i)=>{const a=rows.map(r=>r[i]).sort((a,b)=>a-b);return a[Math.floor(a.length/2)]})}
 // Blink-tolerant point capture. Only real, usable observations count.
 class CalibrationCapture{
@@ -1827,6 +1848,18 @@ const gaze={
   this.calibration={points:data.points,samples:data.samples.map(s=>({...s,f:[...s.f]})),verify:data.verify||calibrationLayout(document.querySelector('main').getBoundingClientRect(),innerWidth,innerHeight,5).verify,valid:[],index,capture:new CalibrationCapture(),phase:'fit',retries:0,single:index}
   this.clearTarget();this.dwell.reset();get('gazeCalibration').hidden=false;this.drawCalibration()
  },
+ alignPreview(){
+  if(!this.running||!this.previewModel)return
+  const old=this.previewCalibration,base=this.previewModel
+  const layout=calibrationLayout(document.querySelector('main').getBoundingClientRect(),innerWidth,innerHeight,5)
+  const [a,b,center,c,d]=layout.points
+  this.previewModel=null;this.previewCalibration=null;this.previewPress=null;this.point=null
+  get('gazePreview').hidden=true
+  // A center and two opposite corners measure translation AND gain.
+  // The two other corners are independent live verification targets.
+  this.calibration={points:[center,a,d],verify:[b,c],samples:[],valid:[],validationSamples:[],index:0,capture:new CalibrationCapture(),phase:'fit',retries:1,alignmentBase:base,previousPreview:old}
+  get('gazeCalibration').hidden=false;this.drawCalibration()
+ },
  drawCalibration(){
   const c=this.calibration,p=(c.phase==='fit'?c.points:c.verify)[c.index]
   const dot=get('gazeCalDot');dot.style.left=p[0]*100+'%';dot.style.top=p[1]*100+'%';dot.style.setProperty('--gaze-progress','0%')
@@ -1834,7 +1867,7 @@ const gaze={
  },
  calibrationHint(message){
   const c=this.calibration;if(!c)return
-  const label=(c.phase==='fit'?'Calibration':'Validation')+' '+(c.index+1)+'/'+(c.phase==='fit'?c.points.length:c.verify.length)+' · '+message
+  const label=(c.phase==='fit'?(c.alignmentBase?'Position correction':'Calibration'):'Validation')+' '+(c.index+1)+'/'+(c.phase==='fit'?c.points.length:c.verify.length)+' · '+message
   const element=get('gazeCalText');if(element.textContent!==label)element.textContent=label
  },
  storeCalibration(c,error,switchOnly=false){
@@ -1860,12 +1893,13 @@ const gaze={
   if(c.single!==undefined&&c.phase==='fit'){c.single=undefined;c.index=c.points.length}else c.index++
   c.capture=new CalibrationCapture()
   if(c.phase==='fit'&&c.index===c.points.length){
-   try{c.model=calibrateGaze(c.samples);c.phase='validate';c.index=0;c.valid=[];c.validationSamples=[]}catch{c.index=0;c.samples=[]}
+   try{c.model=c.alignmentBase?refineGazeAlignment(c.alignmentBase,c.samples):calibrateGaze(c.samples);c.phase='validate';c.index=0;c.valid=[];c.validationSamples=[]}catch{
+    if(c.alignmentBase){this.showGazePreview(c.previousPreview||{model:c.alignmentBase},this.previewError,'Not enough consistent movement to correct position. No changes applied.');return}
+    c.index=0;c.samples=[]
+   }
   }else if(c.phase==='validate'&&c.index===c.verify.length){
    const error=Math.sqrt(c.valid.reduce((n,v)=>n+v*v,0)/c.valid.length)
-   if(error<=.095&&c.model.error<=.085){
-    this.storeCalibration(c,error);this.updateUI('Camera on · calibrated');return
-   }
+   if(c.alignmentBase||error<=.095&&c.model.error<=.085){this.showGazePreview(c,error);return}
    if(c.retries===0&&c.alternate?.length===2&&c.validationSamples?.length===c.verify.length){
     // The observations at failed holdout points contain useful information.
     // Refit with those points and evaluate on two new, independent targets.
@@ -1879,12 +1913,13 @@ const gaze={
   }
   this.drawCalibration()
  },
- showGazePreview(c,error){
+ showGazePreview(c,error,note=""){
   this.calibration=null;get('gazeCalibration').hidden=true;this.clearTarget();this.dwell.reset()
-  this.previewModel=c.model;this.previewError=error;this.previewCalibration=c;this.point=null
+  this.previewModel=c.model;this.previewError=error;this.previewCalibration=c;this.point=null;this.previewPress=null
   get('gazePreviewSwitch').hidden=!(error<=.18&&c.model.error<=.14)
+  get('gazePreviewDirect').hidden=!(error<=.035&&c.model.error<=.06&&c.valid?.length>=2&&Math.max(...c.valid)<=.05)
   get('gazePreview').hidden=false
-  get('gazePreviewText').textContent='Validation error: '+(error*100).toFixed(1)+'% of screen. Test the moving blue dot. No typing is possible in this preview.'
+  get('gazePreviewText').textContent='Validation error: '+(error*100).toFixed(1)+'% of screen. Test the blue dot. If it follows your eyes but is offset, choose Correct position (or hold Enter). Tap Enter to exit. No typing in preview. '+note
   get('gazePreviewDot').hidden=true
   this.updateUI('Camera on · unverified preview (no selection)')
  },
@@ -1949,7 +1984,12 @@ const gaze={
  onKey(event,down){
   if(this.mode==='off'||event.key!=='Enter')return false
   event.preventDefault()
-  if(this.calibration||this.previewModel){if(!down)this.stop(this.previewModel?'Gaze preview ended':'Calibration cancelled');return true}
+  if(this.previewModel){
+   if(down){if(!event.repeat)this.previewPress=performance.now()}
+   else if(this.previewPress!=null){const held=performance.now()-this.previewPress;this.previewPress=null;if(held>=450)this.alignPreview();else this.stop('Gaze preview ended')}
+   return true
+  }
+  if(this.calibration){if(!down)this.stop('Calibration cancelled');return true}
   if(this.mode==='direct'&&!down){this.pause();return true}
   if(this.mode==='switch'){
    if(down){if(!event.repeat)this.press=true}
@@ -1985,6 +2025,8 @@ initWriter()
 gaze.load()
 get('gazePause').onclick=()=>gaze.pause()
 get('gazeStop').onclick=()=>gaze.stop()
+get('gazePreviewAlign').onclick=()=>gaze.alignPreview()
+get('gazePreviewDirect').onclick=()=>{if(get('gazePreviewDirect').hidden||!gaze.previewCalibration)return;const c=gaze.previewCalibration,error=gaze.previewError;gaze.previewModel=null;gaze.previewCalibration=null;get('gazePreview').hidden=true;gaze.mode='direct';gaze.storeCalibration(c,error,false);gaze.updateUI('Camera on - verified direct gaze')}
 get('gazePreviewRetry').onclick=()=>gaze.calibrate(5)
 get('gazePreviewExit').onclick=()=>gaze.stop('Gaze preview ended')
 get('gazePreviewSwitch').onclick=()=>{if(!gaze.previewCalibration||gaze.previewError>.18||gaze.previewModel.error>.14)return;const c=gaze.previewCalibration,error=gaze.previewError;gaze.previewModel=null;gaze.previewCalibration=null;get('gazePreview').hidden=true;gaze.mode='switch';gaze.storeCalibration(c,error,true);gaze.updateUI('Camera on · confirmation-only gaze')}

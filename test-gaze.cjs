@@ -24,11 +24,17 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
 assert.ok(Math.hypot(p.x-.3,p.y-.7)<.06)
+const directional={center:[0,0,0,0,0],spread:[1,1,1,1,1],x:[.18,.7,0,0,0],y:[-.12,0,1.18,0,0]};
+const alignment=[[.5,.5],[.2,.2],[.8,.8]].map(([x,y])=>({x,y,f:[1,x,y,0,0]}));
+const corrected=refineGazeAlignment(directional,alignment);
+for(const [x,y] of [[.8,.2],[.2,.8],[.33,.71]]){const p=predictGaze(corrected,[1,x,y,0,0]);assert.ok(Math.hypot(p.x-x,p.y-y)<1e-8)}
+assert.throws(()=>refineGazeAlignment(directional,alignment.map(s=>({...s,f:[1,.5,.5,0,0]}))))
+console.log('ALIGNMENT PASS: known offset/gain corrected on unseen targets; stationary input rejected')
 const d=new DwellSelection(),pt={x:20,y:20},q='Q'
 assert.equal(d.update(q,pt,true,100,800,'direct'),null)
 for(let i=200;i<900;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
@@ -122,6 +128,18 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
     gaze.calibrationSample({quality:1,features:[1,.2,.2,0,0]},performance.now())
     check(gaze.calibration.samples.length===7&&gaze.calibration.verify[0][1]===.75&&gaze.calibration.index===0,'failed points reused with independent holdout')
     gaze.calibration=null
+    gaze.showGazePreview({model:baseline,samples,points,verify:[[.25,.25],[.75,.75]],valid:[.04,.04]},.042)
+    get('gazePreviewAlign').click()
+    check(gaze.calibration.points.length===3&&gaze.calibration.alignmentBase===baseline,'alignment retains directional model')
+    let time=performance.now()
+    for(let j=0;j<5;j++){
+     const c=gaze.calibration,coords=(c.phase==='fit'?c.points:c.verify)[c.index]
+     c.capture={add:()=>({state:'complete',progress:1,features:[1,...coords,0,0]})}
+     gaze.calibrationSample({quality:1,features:[1,...coords,0,0]},time+=1000)
+    }
+    check(gaze.previewModel&&!get('gazePreview').hidden&&!get('gazePreviewDirect').hidden,'alignment requires explicit preview acceptance and independent validation')
+    check(box.value==='qw','alignment did not type')
+    gaze.previewModel=null;gaze.previewCalibration=null;get('gazePreview').hidden=true
     const state={direct:profile.gaze.direct.characters,switch:profile.gaze.switch.characters,camera:gaze.stream!==null,code:encodeID(profile).slice(0,4)}
     gaze.running=false;gaze.mode='off';gaze.clearTarget();gaze.updateUI('Camera off');closeSettings()
     check(state.direct===1&&state.switch===1&&!state.camera&&state.code==='ST3-','separate metrics and ST3')
