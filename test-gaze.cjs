@@ -24,7 +24,7 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
@@ -73,6 +73,14 @@ function eyeFixture(vertical){
  landmarks[1]={x:.5,y:.5}
  return irisFeatures(landmarks,640,480)
 }
+const headLandmarks=Array.from({length:468},()=>({x:.5,y:.5,z:0}))
+headLandmarks[234]={x:.3,y:.48,z:0};headLandmarks[454]={x:.7,y:.48,z:0};headLandmarks[10]={x:.5,y:.2,z:0};headLandmarks[152]={x:.5,y:.8,z:0};headLandmarks[1]={x:.5,y:.48,z:-.12}
+const neutral=headFeatures(headLandmarks,640,480)
+headLandmarks[1]={x:.56,y:.54,z:-.12};const moved=headFeatures(headLandmarks,640,480)
+assert.ok(neutral&&moved&&Math.abs(moved.features[1]-neutral.features[1])>.1&&Math.abs(moved.features[2]-neutral.features[2])>.05)
+assert.equal(irisFeatures(headLandmarks,640,480),null,'head tracking requires no iris landmarks')
+assert.equal(headFeatures(null),null)
+console.log('HEAD CORE PASS: head yaw and pitch signals independent of iris landmarks')
 const low=eyeFixture(-.015),high=eyeFixture(.015)
 assert.ok(low&&high&&low.features.length===8)
 assert.ok(Math.abs(high.features[2]-low.features[2])>.15,'fixed canthus preserves vertical iris movement')
@@ -104,8 +112,8 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
  try{
   const app=await open(folders[0])
   const data=fs.readFileSync(path.join(__dirname,'.gaze-assets-stage','public-test-person.png')).toString('base64')
-  const result=await app.call('(async()=>{const w=createGazeWorker();try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("model load timeout")),30000);w.onmessage=e=>{if(e.data.type==="ready"){clearTimeout(timer);resolve()}else if(e.data.type==="error"){clearTimeout(timer);reject(Error(e.data.message))}};w.onerror=e=>reject(Error(e.message));w.postMessage({type:"init"})});const source=new Blob([Uint8Array.from(atob('+JSON.stringify(data)+'),c=>c.charCodeAt(0))],{type:"image/png"});const timings=[];let result;for(let i=0;i<5;i++){const bmp=await createImageBitmap(source,{resizeWidth:640});result=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("inference timeout")),10000);w.onmessage=e=>{clearTimeout(timer);e.data.type==="error"?reject(Error(e.data.message)):resolve(e.data)};w.postMessage({type:"frame",bitmap:bmp,time:performance.now()},[bmp])});timings.push(result.inferenceMs)}return {landmarkCount:result.landmarkCount,hasFeature:!!result.feature,quality:result.feature?.quality,timings,stream:gaze.stream!==null,mode:gaze.mode}}finally{w.terminate()}})()')
-  assert.equal(result.landmarkCount,478);assert.equal(result.hasFeature,true);assert.equal(result.stream,false);assert.equal(result.mode,'off');assert.ok(app.urls.every(u=>!/^https?:/i.test(u)))
+  const result=await app.call('(async()=>{const w=createGazeWorker();try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("model load timeout")),30000);w.onmessage=e=>{if(e.data.type==="ready"){clearTimeout(timer);resolve()}else if(e.data.type==="error"){clearTimeout(timer);reject(Error(e.data.message))}};w.onerror=e=>reject(Error(e.message));w.postMessage({type:"init"})});const source=new Blob([Uint8Array.from(atob('+JSON.stringify(data)+'),c=>c.charCodeAt(0))],{type:"image/png"});const timings=[];let result;for(let i=0;i<5;i++){const bmp=await createImageBitmap(source,{resizeWidth:640});result=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("inference timeout")),10000);w.onmessage=e=>{clearTimeout(timer);e.data.type==="error"?reject(Error(e.data.message)):resolve(e.data)};w.postMessage({type:"frame",bitmap:bmp,time:performance.now()},[bmp])});timings.push(result.inferenceMs)}return {landmarkCount:result.landmarkCount,hasFeature:!!result.feature,hasHead:!!result.headFeature,headQuality:result.headFeature?.quality,quality:result.feature?.quality,timings,stream:gaze.stream!==null,mode:gaze.mode}}finally{w.terminate()}})()')
+  assert.equal(result.landmarkCount,478);assert.equal(result.hasFeature,true);assert.equal(result.hasHead,true);assert.equal(result.stream,false);assert.equal(result.mode,'off');assert.ok(app.urls.every(u=>!/^https?:/i.test(u)))
   console.log('ACTUAL LOCAL MEDIAPIPE PASS '+JSON.stringify(result))
   const integration=await app.call(`(async()=>{
     const check=(x,m)=>{if(!x)throw Error(m)}
@@ -158,6 +166,13 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
     check(gaze.previewModel&&!get('gazePreview').hidden&&!get('gazePreviewDirect').hidden,'alignment requires explicit preview acceptance and independent validation')
     check(box.value==='qw','alignment did not type')
     gaze.previewModel=null;gaze.previewCalibration=null;get('gazePreview').hidden=true
+    gaze.trackingKind='head';gaze.mode='switch';gaze.model={center:[0,0,0,0,0],spread:[1,1,1,1,1],x:[0,1,0,0,0],y:[0,0,1,0,0],error:.01};gaze.dwell.reset()
+    const e=keys.find(k=>k.dataset.key==='E')
+    await dwell(e);check(box.value==='qw','head plus switch never dwell types')
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
+    check(box.value==='qwe','head plus switch selects correctly')
+    check(gaze.calibrationKey()==='scanTypeHeadCalibrationV1','head calibration isolated from eye')
+    gaze.trackingKind='eye'
     const state={direct:profile.gaze.direct.characters,switch:profile.gaze.switch.characters,camera:gaze.stream!==null,code:encodeID(profile).slice(0,4)}
     gaze.running=false;gaze.mode='off';gaze.clearTarget();gaze.updateUI('Camera off');closeSettings()
     check(state.direct===1&&state.switch===1&&!state.camera&&state.code==='ST3-','separate metrics and ST3')
