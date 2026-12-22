@@ -10,3 +10,7 @@ out/
 .next-test-*/
 .next-electron-*/
 preview-next.png
+
+.gaze-assets-stage/
+gaze-source.tmp
+.gaze-test-*/

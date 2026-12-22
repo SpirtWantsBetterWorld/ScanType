@@ -42,3 +42,7 @@ Run real users' single-switch accessibility and fatigue evaluations; complete al
 
 See IDENTITY_FORMAT.md for portable format and SECURITY.md for baseline findings.
 
+
+## Eye tracking development extension
+
+See [EYE_TRACKING.md](EYE_TRACKING.md) for model provenance, actual offline inference, controlled UI tests, virtual camera permission testing, ST3 ID extension and physical webcam validation blockers. The runtime includes local MediaPipe assets; the stable branch and public release remain unchanged.

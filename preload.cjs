@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('scanTypeDesktop',{
+  allowGazeCamera:allowed=>ipcRenderer.invoke('scantype:gaze-camera',allowed===true),
   readClipboard:()=>ipcRenderer.invoke('scantype:clipboard:read'),
   writeClipboard:value=>ipcRenderer.invoke('scantype:clipboard:write',value),
   exportFile:(name,bytes)=>ipcRenderer.invoke('scantype:export-file',name,bytes),

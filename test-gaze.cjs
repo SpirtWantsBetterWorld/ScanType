@@ -1,0 +1,80 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process')
+const exe=require('electron'),wait=ms=>new Promise(r=>setTimeout(r,ms))
+const folders=[fs.mkdtempSync(path.join(__dirname,'.next-electron-'))]
+let proc,ws
+async function stop(){ws?.close();ws=null;if(proc){proc.kill();proc=null;await wait(1200)}}
+async function open(folder){
+ const port=21000+Math.floor(Math.random()*15000)
+ proc=spawn(exe,[__dirname,'--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1'],{env:{...process.env,SCANTYPE_QA_PROFILE:folder},windowsHide:true,stdio:['ignore','pipe','pipe']})
+ let logs='';proc.stderr.on('data',d=>logs+=d.toString())
+ let tab
+ for(let i=0;i<150&&!tab;i++){try{const list=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();tab=list.find(t=>t.url.endsWith('/ScanType.html'))}catch{};if(!tab)await wait(100)}
+ assert.ok(tab,'Electron window unavailable: '+logs)
+ ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j})
+ let id=0;const pending=new Map(),urls=[]
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const a=pending.get(m.id);pending.delete(m.id);m.error?a.reject(m.error):a.resolve(m.result)}else if(m.method==='Network.requestWillBeSent')urls.push(m.params.request.url)}
+ const send=(method,params={})=>new Promise((resolve,reject)=>{const i=++id;pending.set(i,{resolve,reject});ws.send(JSON.stringify({id:i,method,params}))})
+ const call=async(expression)=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value}
+ await send('Network.enable')
+ await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
+ await send('Emulation.setFocusEmulationEnabled',{enabled:true})
+ for(let i=0;i<100;i++){if(await call('typeof docReady!=="undefined"&&docReady&&!!precision'))break;await wait(100)}
+ return {call,urls}
+}
+
+const vm=require('node:vm')
+const html=fs.readFileSync('ScanType.html','utf8')
+const {calibrateGaze,predictGaze,DwellSelection}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection})')
+const samples=[]
+for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
+const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
+assert.ok(Math.hypot(p.x-.3,p.y-.7)<.06)
+const d=new DwellSelection(),pt={x:20,y:20},q='Q'
+assert.equal(d.update(q,pt,true,100,800,'direct'),null)
+for(let i=200;i<900;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
+assert.equal(d.update(q,pt,true,900,800,'direct'),q)
+assert.equal(d.update(q,pt,true,1000,800,'direct'),null)
+d.update(null,null,false,1200,800,'direct')
+assert.equal(d.confirm(1300),null)
+assert.equal(d.update(q,pt,true,1400,800,'direct'),null)
+for(let i=1500;i<=2400;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
+d.update('W',pt,true,2500,800,'switch');d.update('W',pt,true,2650,800,'switch');assert.equal(d.confirm(2650),'W');assert.equal(d.confirm(2700),null)
+console.log('GAZE CORE PASS: calibrated regression; dwell; repeat lock; loss; switch')
+if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursive:true,force:true});process.exit(0)}
+;(async()=>{
+ try{
+  const app=await open(folders[0])
+  const data=fs.readFileSync(path.join(__dirname,'.gaze-assets-stage','public-test-person.png')).toString('base64')
+  const result=await app.call('(async()=>{const w=createGazeWorker();try{await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("model load timeout")),30000);w.onmessage=e=>{if(e.data.type==="ready"){clearTimeout(timer);resolve()}else if(e.data.type==="error"){clearTimeout(timer);reject(Error(e.data.message))}};w.onerror=e=>reject(Error(e.message));w.postMessage({type:"init"})});const source=new Blob([Uint8Array.from(atob('+JSON.stringify(data)+'),c=>c.charCodeAt(0))],{type:"image/png"});const timings=[];let result;for(let i=0;i<5;i++){const bmp=await createImageBitmap(source,{resizeWidth:640});result=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("inference timeout")),10000);w.onmessage=e=>{clearTimeout(timer);e.data.type==="error"?reject(Error(e.data.message)):resolve(e.data)};w.postMessage({type:"frame",bitmap:bmp,time:performance.now()},[bmp])});timings.push(result.inferenceMs)}return {landmarkCount:result.landmarkCount,hasFeature:!!result.feature,quality:result.feature?.quality,timings,stream:gaze.stream!==null,mode:gaze.mode}}finally{w.terminate()}})()')
+  assert.equal(result.landmarkCount,478);assert.equal(result.hasFeature,true);assert.equal(result.stream,false);assert.equal(result.mode,'off');assert.ok(app.urls.every(u=>!/^https?:/i.test(u)))
+  console.log('ACTUAL LOCAL MEDIAPIPE PASS '+JSON.stringify(result))
+  const integration=await app.call(`(async()=>{
+    const check=(x,m)=>{if(!x)throw Error(m)}
+    const delay=ms=>new Promise(r=>setTimeout(r,ms))
+    gaze.running=true;gaze.mode='direct';gaze.model={center:[0,0,0,0,0],spread:[1,1,1,1,1],x:[0,1,0,0,0],y:[0,0,1,0,0],error:.01};gaze.settings=profile.gaze.prefs;gaze.settings.dwell=500;gaze.settings.smoothing=.75
+    gaze.updateUI('Camera off — deterministic test only')
+    const beam=el=>{const r=el.getBoundingClientRect();return {features:[1,(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight,0,0],quality:1}}
+    const dwell=async(el)=>{gaze.point=null;gaze.cache=null;const f=beam(el);for(let i=0;i<10;i++){gaze.accept(f,performance.now());await delay(75)}}
+    const q=keys.find(k=>k.dataset.key==='Q')
+    if(!q)throw Error('no key')
+    await dwell(q);check(box.value==='q','dwell selected exactly one character '+box.value)
+    await dwell(q);check(box.value==='q','repeated dwell did not duplicate')
+    gaze.accept(null,performance.now());await delay(100);await dwell(q);check(box.value==='q','brief eye loss did not duplicate')
+    gaze.mode='switch';gaze.dwell.reset();gaze.point=null;gaze.cache=null
+    const w=keys.find(k=>k.dataset.key==='W'),f=beam(w)
+    gaze.accept(f,performance.now());await delay(130);gaze.accept(f,performance.now())
+    check(box.value==='q','switch mode cannot dwell type')
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
+    check(box.value==='qw','switch confirms gaze target')
+    gaze.mode='direct';gaze.dwell.reset();await dwell(keys.find(k=>k.dataset.key==='Menu'))
+    await delay(100);check(settings.open&&get('heading').textContent==='Smart Menu','gaze opens menu')
+    const home=[...options.querySelectorAll('button')].find(e=>e.textContent==='ScanType Home');home.scrollIntoView({block:'nearest'});await delay(100);await dwell(home);check(get('heading').textContent.includes('ScanType Home'),'gaze navigates home')
+    const state={direct:profile.gaze.direct.characters,switch:profile.gaze.switch.characters,camera:gaze.stream!==null,code:encodeID(profile).slice(0,4)}
+    gaze.running=false;gaze.mode='off';gaze.clearTarget();gaze.updateUI('Camera off');closeSettings()
+    check(state.direct===1&&state.switch===1&&!state.camera&&state.code==='ST3-','separate metrics and ST3')
+    return state
+  })()`)
+  console.log('GAZE UI SAFETY PASS '+JSON.stringify(integration))
+
+ }finally{await stop();for(const f of folders)try{fs.rmSync(f,{recursive:true,force:true,maxRetries:5,retryDelay:250})}catch{}}
+})().catch(e=>{console.error(e);process.exitCode=1})

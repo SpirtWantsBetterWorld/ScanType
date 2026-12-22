@@ -15,7 +15,11 @@
     "test": "node test-page.cjs --mock && node test-next.cjs --unit && node test-progress.cjs",
     "test:browser": "node test-next.cjs",
     "test:electron": "node test-electron.cjs",
-    "seal": "node seal-csp.cjs"
+    "seal": "node seal-csp.cjs",
+    "test:gaze": "node test-gaze.cjs",
+    "test:camera": "node test-camera.cjs",
+    "test:gaze:unit": "node test-gaze.cjs --unit",
+    "test:packaged": "node test-electron.cjs --packaged"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -28,7 +32,8 @@
       "preload.cjs",
       "ScanType.html",
       "ScanType.ico",
-      "LICENSE"
+      "LICENSE",
+      "gaze-assets/**/*"
     ],
     "asar": true,
     "win": {

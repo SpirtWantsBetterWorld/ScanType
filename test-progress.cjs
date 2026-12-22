@@ -46,5 +46,9 @@ test('corrupt, oversized, unsupported and inconsistent codes rejected',()=>{
  assert.throws(()=>a.decodeID('ST2-'+''.padEnd(1500,'A')))
  p.stats.words=5000;p.stats.characters=10000;assert.throws(()=>a.decodeID(a.encodeID(p)))
 })
+test('ST3 gaze counters and preferences restore; local calibration does not transfer',()=>{
+ const p=a.newProfile();p.stats.words=1;p.stats.characters=8;a.wordUnlocks(p);p.gaze.direct.words=1;p.gaze.direct.characters=8;p.gaze.direct.selections=10;p.gaze.direct.fixationMs=9000;p.gaze.direct.intervalAttempts=5;p.gaze.direct.intervalCorrect=4;p.gaze.direct.attempts=5;p.gaze.direct.correct=4;p.gaze.prefs.dwell=700;p.gaze.prefs.targetScale=1.15;p.gaze.calibration={face:'private'};p.achievements.push('gaze-first-direct');
+ const code=a.encodeID(p),r=api().decodeID(code);assert.ok(code.startsWith('ST3-'));assert.equal(r.gaze.direct.words,1);assert.equal(r.gaze.prefs.dwell,700);assert.equal(r.gaze.prefs.targetScale,1.15);assert.equal(r.gaze.calibration,undefined);assert.ok(r.achievements.includes('gaze-first-direct'))
+})
 console.log('PROGRESS '+passed+' tests passed')
 

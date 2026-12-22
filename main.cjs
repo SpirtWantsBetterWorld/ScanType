@@ -1,11 +1,12 @@
-const { app, BrowserWindow, Menu, session, clipboard, ipcMain } = require('electron')
+const { app, BrowserWindow, Menu, session, clipboard, ipcMain, protocol } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
 
+protocol.registerSchemesAsPrivileged([{scheme:'scantype-assets',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}])
 app.setName('ScanType')
 const testRoot=process.env.SCANTYPE_QA_PROFILE
-const qa=typeof testRoot==='string'&&path.dirname(testRoot)===__dirname&&path.basename(testRoot).startsWith('.next-electron-')
+const qa=typeof testRoot==='string'&&(path.dirname(testRoot)===__dirname||(app.isPackaged&&path.dirname(testRoot)===path.dirname(process.execPath)))&&path.basename(testRoot).startsWith('.next-electron-')
 app.setPath('userData', qa?testRoot:path.join(app.getPath('appData'), 'ScanType-Next-Development'))
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
@@ -17,11 +18,21 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   const page = pathToFileURL(path.join(__dirname, 'ScanType.html')).href
   const profile = session.defaultSession
-  profile.webRequest.onBeforeRequest(({ url }, done) => {
-    done({ cancel: url.split('#')[0] !== page && !url.startsWith('data:') && !url.startsWith('blob:null/') })
+  const gazeFiles=new Set(['vision_bundle.mjs','face_landmarker.task','wasm/vision_wasm_internal.js','wasm/vision_wasm_internal.wasm','wasm/vision_wasm_module_internal.js','wasm/vision_wasm_module_internal.wasm'])
+  const assetURL=url=>{try{const u=new URL(url);return u.protocol==='scantype-assets:'&&u.hostname==='local'&&gazeFiles.has(u.pathname.slice(1))&&!u.search}catch{return false}}
+  profile.protocol.handle('scantype-assets',async request=>{
+    if(!assetURL(request.url))return new Response('Not found',{status:404})
+    const name=new URL(request.url).pathname.slice(1)
+    try{const bytes=await fs.promises.readFile(path.join(__dirname,'gaze-assets',...name.split('/')))
+      return new Response(bytes,{headers:{'Access-Control-Allow-Origin':'*','Content-Type':name.endsWith('.wasm')?'application/wasm':name.endsWith('.mjs')||name.endsWith('.js')?'text/javascript':'application/octet-stream','Cache-Control':'no-store'}})
+    }catch{return new Response('Local model missing',{status:404})}
   })
-  profile.setPermissionRequestHandler((_, permission, done) => done(permission === 'clipboard-sanitized-write'))
-  profile.setPermissionCheckHandler((_, permission) => permission === 'clipboard-sanitized-write')
+  let cameraAllowed=false
+  profile.webRequest.onBeforeRequest(({ url }, done) => {
+    done({ cancel: url.split('#')[0] !== page && !url.startsWith('data:') && !url.startsWith('blob:null/') && !assetURL(url) })
+  })
+  profile.setPermissionRequestHandler((contents,permission,done,details)=>done(permission==='clipboard-sanitized-write'||(permission==='media'&&cameraAllowed&&contents===mainWindow?.webContents&&Array.isArray(details.mediaTypes)&&details.mediaTypes.length===1&&details.mediaTypes[0]==='video')))
+  profile.setPermissionCheckHandler((contents,permission,origin,details)=>permission==='clipboard-sanitized-write'||(permission==='media'&&cameraAllowed&&contents===mainWindow?.webContents&&details.mediaType==='video'))
   const exportsFolder=()=>qa?path.join(testRoot,'exports'):path.join(app.getPath('downloads'),'ScanType Exports')
   const cleanFilename=value=>String(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,120)||'ScanType'
   function uniqueExport(stem,ext){const folder=exportsFolder();fs.mkdirSync(folder,{recursive:true});let file=path.join(folder,cleanFilename(stem)+ext),i=1;while(fs.existsSync(file))file=path.join(folder,cleanFilename(stem)+' ('+(i++)+')'+ext);return file}
@@ -32,11 +43,18 @@ app.whenReady().then(async () => {
     icon: path.join(__dirname, 'ScanType.ico'),
     autoHideMenuBar: true,
     webPreferences: {
-      contextIsolation: true, sandbox: true, nodeIntegration: false,
+      contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !qa,
       webSecurity: true, webviewTag: false, preload: path.join(__dirname, 'preload.cjs')
     }
   })
   const allowedSender = event => event.sender === mainWindow.webContents && event.senderFrame?.url.split('#')[0] === page
+  ipcMain.handle('scantype:gaze-camera',(event,allowed)=>{
+    if(!allowedSender(event)||typeof allowed!=='boolean')return false
+    cameraAllowed=allowed
+    return true
+  })
+  mainWindow.on('closed',()=>{cameraAllowed=false})
+  mainWindow.webContents.on('did-start-navigation',(_,url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace)cameraAllowed=false})
   ipcMain.handle('scantype:clipboard:read', event => {
     if(!allowedSender(event)) throw Error('Invalid sender')
     const value=clipboard.readText(); if(value.length>20000000)throw Error('Clipboard exceeds supported size')

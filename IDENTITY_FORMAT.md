@@ -19,3 +19,7 @@ Compact serialization quantizes speed to 4 decimals and best WPM to 2. Local dai
 
 Project backup: UTF-8 JSON format `scantype-project` version 1, array of meta/content records, separate from ID. Import validates fields and remaps IDs and chapter parents, then stores new copies transactionally. Private writing remains in the project file; import never increments lifetime counters.
 
+
+## ST3 extension (gaze, development)
+
+ST3 uses prefix ST3-, version byte 3, same fields as ST2, then appends gaze direct and gaze switch counters (characters, words, selections, correct, attempts, intervals, streak, fixationMs, intervalCorrect, intervalAttempts, cooldown, acquisitionMs, acquisitions, validationErrorPPM) in that order for each mode, followed by dwell milliseconds, smoothing x1000, target tolerance px, cursor flag, cursor size px, target scale x100. All unsigned canonical LEB128. The achievement bitfield appends gaze-first-direct, gaze-first-switch, gaze-training-direct, gaze-training-switch. CRC32 follows the extension. ST2 codes decode with default gaze values; unchanged legacy profiles still encode ST2. Calibration coefficients, device identifiers and camera imagery never enter either code.\n
