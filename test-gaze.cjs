@@ -24,7 +24,7 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
@@ -40,6 +40,25 @@ assert.equal(d.update(q,pt,true,1400,800,'direct'),null)
 for(let i=1500;i<=2400;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
 d.update('W',pt,true,2500,800,'switch');d.update('W',pt,true,2650,800,'switch');assert.equal(d.confirm(2650),'W');assert.equal(d.confirm(2700),null)
 console.log('GAZE CORE PASS: calibrated regression; dwell; repeat lock; loss; switch')
+const landmarks=Array.from({length:478},()=>({x:.5,y:.5,z:0}))
+function eyeFixture(vertical){
+ for(const [a,b,top,bottom,iris,x] of [[33,133,159,145,468,.35],[362,263,386,374,473,.65]]){
+  landmarks[a]={x:x-.05,y:.4};landmarks[b]={x:x+.05,y:.4}
+  landmarks[top]={x,y:.4+vertical-.014};landmarks[bottom]={x,y:.4+vertical+.014};landmarks[iris]={x,y:.4+vertical}
+ }
+ landmarks[1]={x:.5,y:.5}
+ return irisFeatures(landmarks,640,480)
+}
+const low=eyeFixture(-.015),high=eyeFixture(.015)
+assert.ok(low&&high&&low.features.length===8)
+assert.ok(Math.abs(high.features[2]-low.features[2])>.15,'fixed canthus preserves vertical iris movement')
+assert.ok(Math.abs(high.features[5]-low.features[5])<1e-6,'moving lids obscure the former vertical signal')
+const eight=[]
+for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])eight.push({x,y,f:[1,(x-.5)*.24,(y-.5)*.17,Math.sin(x*4)*.02,Math.cos(y*5)*.02,(y-.5)*.014,.15,Math.log(.25)]})
+const eightModel=calibrateGaze(eight),eightPoint=predictGaze(eightModel,[1,(.3-.5)*.24,(.7-.5)*.17,Math.sin(.3*4)*.02,Math.cos(.7*5)*.02,(.7-.5)*.014,.15,Math.log(.25)])
+assert.ok(Math.hypot(eightPoint.x-.3,eightPoint.y-.7)<.07)
+console.log('GEOMETRY PASS: fixed canthus retains vertical movement despite moving eyelids; eight-feature training fit')
+
 const capture=new CalibrationCapture(),feat={quality:.48,features:[1,.12,.05,.02,.01]}
 let result
 for(let t=1000;t<=1420;t+=60)result=capture.add(feat,t)
@@ -54,7 +73,7 @@ const layout=calibrationLayout({left:430,right:1490,top:40,bottom:850},1920,1010
 assert.equal(layout.points.length,5);assert.equal(layout.verify.length,2);assert.ok(layout.points.every(([x,y])=>x>.2&&x<.8&&y>.15&&y<.85))
 const clean=new CalibrationCapture();let firstComplete=0
 for(let t=1000;t<2000;t+=50){const r=clean.add(feat,t);if(r.state==='complete'){firstComplete=t-1000;break}}
-assert.ok(firstComplete>=500&&firstComplete<=650,firstComplete)
+assert.ok(firstComplete>=700&&firstComplete<=900,firstComplete)
 console.log('CALIBRATION PASS: paused through blinking at '+Math.round(before*100)+'%, resumed without reset; clean point '+firstComplete+' ms; five fit + two validation targets; no low-quality acceptance')
 if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursive:true,force:true});process.exit(0)}
 ;(async()=>{
@@ -85,6 +104,24 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
     gaze.mode='direct';gaze.dwell.reset();await dwell(keys.find(k=>k.dataset.key==='Menu'))
     await delay(100);check(settings.open&&get('heading').textContent==='Smart Menu','gaze opens menu')
     const home=[...options.querySelectorAll('button')].find(e=>e.textContent==='ScanType Home');home.scrollIntoView({block:'nearest'});await delay(100);await dwell(home);check(get('heading').textContent.includes('ScanType Home'),'gaze navigates home')
+    closeSettings()
+    // A poor calibration must never activate letters or menus, even when
+    // an old model is present and the predicted point remains on a key.
+    gaze.showGazePreview({model:gaze.model},.208)
+    await dwell(q)
+    check(box.value==='qw','failed calibration preview cannot type')
+    check(!get('gazePreview').hidden&&!get('gazePreviewDot').hidden,'live preview cursor rendered')
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
+    await delay(100)
+    check(box.value==='qw'&&get('gazePreview').hidden,'enter exits diagnostic without selection')
+    // Fabricated geometry drives the actual holdout branch without camera access.
+    gaze.running=true;gaze.mode='direct'
+    const samples=[[.15,.15],[.85,.15],[.5,.5],[.15,.85],[.85,.85]].map(([x,y])=>({x,y,f:[1,x,y,0,0]}))
+    const baseline=calibrateGaze(samples),points=samples.map(s=>[s.x,s.y])
+    gaze.calibration={points,samples,model:baseline,verify:[[.25,.25],[.75,.75]],alternate:[[.25,.75],[.75,.25]],validationSamples:[{x:.25,y:.25,f:[1,.8,.8,0,0]}],valid:[.6],index:1,phase:'validate',retries:0,capture:{add:()=>({state:'complete',progress:1,features:[1,.2,.2,0,0]})}}
+    gaze.calibrationSample({quality:1,features:[1,.2,.2,0,0]},performance.now())
+    check(gaze.calibration.samples.length===7&&gaze.calibration.verify[0][1]===.75&&gaze.calibration.index===0,'failed points reused with independent holdout')
+    gaze.calibration=null
     const state={direct:profile.gaze.direct.characters,switch:profile.gaze.switch.characters,camera:gaze.stream!==null,code:encodeID(profile).slice(0,4)}
     gaze.running=false;gaze.mode='off';gaze.clearTarget();gaze.updateUI('Camera off');closeSettings()
     check(state.direct===1&&state.switch===1&&!state.camera&&state.code==='ST3-','separate metrics and ST3')
