@@ -48,3 +48,7 @@ The actual user reported independent validation error 20.8% despite the quick ca
 ## Position alignment refinement (02:16 feedback)
 
 Live feedback: validation improved from 20.8% to 4.2%, but the live cursor followed the correct direction with substantial offset. Preview now offers a local three-target position correction (center and opposite corners), which fits bounded screen-space gain and offset without replacing the directional model. Two other corners are held out for validation. Holding Enter in preview also starts alignment; tapping exits. All calibration outcomes require non-selecting preview inspection before enabling gaze. Direct gaze is only offered for <=3.5% RMS, <=5% maximum holdout error and <=6% fit error. No camera or typing activation occurs during alignment/preview. Physical accuracy still requires user testing.
+
+## Adaptive cursor stabilizer (02:20 feedback)
+
+The live cursor was reported as jittery. Preview and selection now use the same time-based median-of-three adaptive low-pass filter: isolated spikes are rejected, fixation noise is smoothed, and coherent larger movements have a higher cutoff. Low-confidence frames and unsettled gaze cannot advance dwell or confirm a target. In a deterministic 24 Hz synthetic noisy fixation, raw RMS was 44.3 px, former preview EMA 22.1 px, adaptive filter 7.0 px, with simulated 400 px movement settling within 20 px in 83 ms. These are controlled software fixtures, not live webcam measurements. The real local MediaPipe and UI integration tests passed. No physical camera opened.

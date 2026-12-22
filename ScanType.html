@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dhyXORTrlQf4WS46/FmdnjwH/KKhhrOROgO/Lt6lHuY=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3Ao6D662WOFxI527LHdl0F75dlauWLktYVUDjqBNNW8=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ScanType • Accessible keyboard</title>
 <style>
 *{box-sizing:border-box}
@@ -1726,6 +1726,32 @@ function calibrationLayout(bounds,w,h,count){
  const advanced=[[.05,.05],[.35,.05],[.65,.05],[.95,.05],[.95,.5],[.65,.5],[.35,.5],[.05,.5],[.05,.95],[.35,.95],[.65,.95],[.95,.95],[.5,.28],[.5,.72]]
  return {points:(count===5?five:count===9?nine:advanced).map(map),verify:(count===5?[[.28,.30],[.72,.70]]:[[.28,.30],[.72,.30],[.5,.73]]).map(map),alternate:[[.28,.70],[.72,.32]].map(map)}
 }
+// A robust, time-based screen-space filter: median-of-three rejects
+// isolated landmark spikes; small fixation noise uses a low cutoff while
+// coherent saccades use a much faster cutoff. Never invent gaze positions.
+class GazeStabilizer{
+ constructor(){this.reset()}
+ reset(){this.history=[];this.value=null;this.lastTime=null;this.settled=false}
+ update(p,now,response=.35,scale=1000){
+  if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null
+  if(this.lastTime!==null&&(now<=this.lastTime||now-this.lastTime>260))this.reset()
+  const dt=this.lastTime===null?1/24:Math.max(.005,(now-this.lastTime)/1000)
+  this.lastTime=now;this.history.push({...p});if(this.history.length>3)this.history.shift()
+  const median=axis=>{const a=this.history.map(v=>v[axis]).sort((a,b)=>a-b);return a.length===2?(a[0]+a[1])/2:a[Math.floor(a.length/2)]}
+  const m={x:median('x'),y:median('y')}
+  if(!this.value){this.value={...p};this.settled=false;return {...this.value}}
+  const dx=m.x-this.value.x,dy=m.y-this.value.y,d=Math.hypot(dx,dy)
+  const coherence=this.history.length>=3&&Math.hypot(p.x-this.history[this.history.length-2].x,p.y-this.history[this.history.length-2].y)<scale*.055
+  const motion=coherence?Math.max(0,Math.min(1,(d-scale*.032)/(scale*.085))):0
+  const low=.65+1.5*response,high=8+12*response
+  const cutoff=low+(high-low)*motion
+  const a=1-Math.exp(-2*Math.PI*cutoff*dt)
+  this.value={x:this.value.x+dx*a,y:this.value.y+dy*a}
+  // Do not let a trailing filtered cursor trigger a key while eyes moved.
+  this.settled=this.history.length>=3&&Math.hypot(this.value.x-m.x,this.value.y-m.y)<scale*.038&&Math.hypot(p.x-m.x,p.y-m.y)<scale*.08
+  return {...this.value}
+ }
+}
 class DwellSelection{
  constructor(){this.reset()}
  reset(){this.target=null;this.since=0;this.lastGood=0;this.lock=null;this.progress=0;this.point=null;this.firedAt=0}
@@ -1772,7 +1798,7 @@ function createGazeWorker(){
 }
 const gaze={
  mode:'off',worker:null,stream:null,video:null,busy:false,running:false,starting:false,frame:0,lastVideo:-1,latest:null,point:null,model:null,
- calibration:null,previewModel:null,previewError:null,settings:null,dwell:new DwellSelection(),paused:false,marker:null,target:null,cache:null,cacheAt:0,lastLost:0,press:null,
+ calibration:null,previewModel:null,previewError:null,settings:null,dwell:new DwellSelection(),stabilizer:new GazeStabilizer(),paused:false,marker:null,target:null,cache:null,cacheAt:0,lastLost:0,press:null,
  count:0,elapsed:0,quality:0,
  load(){
   this.settings=profile.gaze.prefs;document.body.style.setProperty('--gaze-scale',this.settings.targetScale)
@@ -1923,17 +1949,22 @@ const gaze={
   get('gazePreviewDot').hidden=true
   this.updateUI('Camera on · unverified preview (no selection)')
  },
+ filterPoint(p,now){
+  if(!this.point)this.stabilizer.reset()
+  this.point=this.stabilizer.update(p,now,this.settings.smoothing,Math.min(innerWidth,innerHeight))
+  return this.point
+ },
  accept(feature,now){
   if(feature&&feature.quality>=(this.calibration ? .40 : .55)){this.lastLost=now;this.latest=feature;this.quality=feature.quality}
-  else{this.latest=null;this.point=null;this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();if(now-this.lastLost>12000){this.stop('Camera stopped after tracking loss');return}this.updateUI('Camera on · eyes not tracked')}
+  else{this.latest=null;if(now-this.lastLost>250){this.point=null;this.stabilizer.reset()}this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();if(now-this.lastLost>12000){this.stop('Camera stopped after tracking loss');return}this.updateUI('Camera on · eyes not tracked')}
   if(this.calibration){this.calibrationSample(feature,now);return}
   if(this.previewModel){
    const dot=get('gazePreviewDot')
-   if(!feature||feature.quality<.45||document.hidden||!document.hasFocus()){dot.hidden=true;this.point=null;return}
+   if(!feature||feature.quality<.55||document.hidden||!document.hasFocus()){dot.hidden=true;if(document.hidden||!document.hasFocus()||now-this.lastLost>250){this.point=null;this.stabilizer.reset()}return}
    const p=predictGaze(this.previewModel,feature.features)
    if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){dot.hidden=true;return}
    const dest={x:Math.max(0,Math.min(innerWidth-1,p.x*innerWidth)),y:Math.max(0,Math.min(innerHeight-1,p.y*innerHeight))}
-   this.point=this.point?{x:this.point.x*.55+dest.x*.45,y:this.point.y*.55+dest.y*.45}:dest
+   this.filterPoint(dest,now)
    dot.style.left=this.point.x+'px';dot.style.top=this.point.y+'px';dot.hidden=false
    return
   }
@@ -1941,8 +1972,7 @@ const gaze={
   const predicted=predictGaze(this.model,feature.features)
   if(predicted.x<-.2||predicted.x>1.2||predicted.y<-.2||predicted.y>1.2){this.dwell.reset();this.clearTarget();return}
   const point={x:Math.max(0,Math.min(innerWidth-1,predicted.x*innerWidth)),y:Math.max(0,Math.min(innerHeight-1,predicted.y*innerHeight))}
-  const alpha=this.settings.smoothing
-  this.point=this.point?{x:this.point.x+(point.x-this.point.x)*alpha,y:this.point.y+(point.y-this.point.y)*alpha}:point
+  this.filterPoint(point,now)
   this.updateUI(this.paused?'Camera on · gaze paused':'Camera on · eyes tracked')
   // Dwell at a panel edge to reveal controls outside the viewport.
   if(settings.open&&!this.paused&&settings.scrollHeight>settings.clientHeight){
@@ -1954,8 +1984,8 @@ const gaze={
    }
   }
   this.scrollEdge=0
-  let target=this.pick(this.point)
-  const activated=this.dwell.update(target,this.point,true,now,this.settings.dwell,this.mode,true)
+  let target=this.stabilizer.settled?this.pick(this.point):null
+  const activated=this.dwell.update(target,this.point,this.stabilizer.settled,now,this.settings.dwell,this.mode,true)
   this.paint(target,this.point,this.dwell.progress)
   if(activated)this.activate(activated)
  },
@@ -1979,7 +2009,7 @@ const gaze={
   if(!this.running||!el||!el.isConnected)return
   if(this.paused&&el!==get('gazePause')&&el!==get('gazeStop')&&!/Pause \/ Resume gaze|Turn camera off/.test(el.textContent))return
   const metric=profile.gaze[this.mode];if(profile.stats.enabled&&metric){metric.selections++;metric.fixationMs+=Math.max(0,Math.round(this.dwell.firedAt-this.dwell.since));if(guided&&this.lastActivation&&this.dwell.since-this.lastActivation<15000){metric.acquisitionMs+=Math.max(0,Math.round(this.dwell.since-this.lastActivation));metric.acquisitions++}unlock(profile,'gaze-first-'+this.mode);saveProfile()}
-  this.lastActivation=performance.now();el.click();this.cache=null;this.point=null
+  this.lastActivation=performance.now();el.click();this.cache=null
  },
  onKey(event,down){
   if(this.mode==='off'||event.key!=='Enter')return false
@@ -2011,7 +2041,7 @@ function openGazeSettings(){
  ['Cursor size',()=>view('Gaze cursor size',[...[20,34,48].map(n=>[n+' px',()=>{gp.cursorSize=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])],
  ['Target tolerance',()=>view('Gaze target tolerance',[...[4,10,18,26].map(n=>[n+' px',()=>{gp.tolerance=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])],
  ['Target size',()=>view('Gaze target size',[...[1,1.15,1.3].map(n=>[Math.round(n*100)+'%',()=>{gp.targetScale=n;document.body.style.setProperty('--gaze-scale',n);saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])],['Back',()=>showMenu()],['Return',closeSettings]]
- actions[4]=['Smoothing',()=>view('Gaze smoothing',[...[.2,.35,.55,.75].map(n=>[Math.round(n*100)+'%',()=>{gp.smoothing=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])]
+ actions[4]=['Smoothing',()=>view('Gaze smoothing',[...[.2,.35,.55,.75].map(n=>[(n===.2?'Steadiest':n===.35?'Balanced':n===.55?'Responsive':'Fastest'),()=>{gp.smoothing=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])]
  if(gaze.running&&gaze.calibrationData)actions.splice(2,0,['Recalibrate individual point',()=>view('Recalibrate point',[...gaze.calibrationData.points.map((p,i)=>['Point '+(i+1),()=>gaze.recalibratePoint(i)]),['Back',openGazeSettings]])])
  if(gaze.running)actions.splice(2,0,['Calibrate 5 points',()=>gaze.calibrate(5)],['Calibrate 9 points',()=>gaze.calibrate(9)],['Advanced 14 points',()=>gaze.calibrate(14)],['Guided gaze practice',()=>startGuided(false)])
  actions.splice(actions.length-2,0,['Forget saved calibration',()=>view('Forget local calibration?',[['Keep calibration',openGazeSettings],['Confirm',()=>{localStorage.removeItem('scanTypeGazeCalibrationV1');localStorage.removeItem('scanTypeGazeCalibrationProfilesV1');gaze.model=null;gaze.calibrationData=null;if(gaze.running)gaze.calibrate(5);else openGazeSettings()}]],'This deletes local calibration coefficients only, not your writing.')])

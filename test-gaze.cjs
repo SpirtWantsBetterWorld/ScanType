@@ -24,7 +24,7 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
@@ -35,6 +35,24 @@ const corrected=refineGazeAlignment(directional,alignment);
 for(const [x,y] of [[.8,.2],[.2,.8],[.33,.71]]){const p=predictGaze(corrected,[1,x,y,0,0]);assert.ok(Math.hypot(p.x-x,p.y-y)<1e-8)}
 assert.throws(()=>refineGazeAlignment(directional,alignment.map(s=>({...s,f:[1,.5,.5,0,0]}))))
 console.log('ALIGNMENT PASS: known offset/gain corrected on unseen targets; stationary input rejected')
+// Reproducible severe fixation noise and isolated large landmark spikes.
+const smooth=new GazeStabilizer();let old=null,rawSq=0,oldSq=0,newSq=0,n=0,clock=0
+for(let i=0;i<150;i++){
+ clock+=1000/24
+ const noiseX=24*Math.sin(i*2.4)+9*Math.cos(i*.7)+(i%19===0?135:0)
+ const noiseY=20*Math.cos(i*2.1)+(i%23===0?-120:0)
+ const raw={x:500+noiseX,y:400+noiseY}
+ old=old?{x:old.x*.55+raw.x*.45,y:old.y*.55+raw.y*.45}:raw
+ const filtered=smooth.update(raw,clock,.35,1000)
+ if(i>20){rawSq+=(raw.x-500)**2+(raw.y-400)**2;oldSq+=(old.x-500)**2+(old.y-400)**2;newSq+=(filtered.x-500)**2+(filtered.y-400)**2;n++}
+}
+const rawRms=Math.sqrt(rawSq/n),oldRms=Math.sqrt(oldSq/n),newRms=Math.sqrt(newSq/n)
+assert.ok(newRms<oldRms*.65,JSON.stringify({rawRms,oldRms,newRms}))
+let settle=0
+for(let i=1;i<=12;i++){clock+=1000/24;const p=smooth.update({x:900,y:600},clock,.35,1000);if(i===1)assert.equal(smooth.settled,false,'a saccade cannot confirm the previous key');if(Math.hypot(p.x-900,p.y-600)<20){settle=i*1000/24;break}}
+assert.ok(settle>0&&settle<=250,settle)
+const reacquired=smooth.update({x:200,y:300},clock+500,.35,1000);assert.equal(reacquired.x,200);assert.equal(smooth.settled,false)
+console.log('STABILIZER PASS: raw RMS '+rawRms.toFixed(1)+' px; old EMA '+oldRms.toFixed(1)+' px; adaptive '+newRms.toFixed(1)+' px; 400px movement settled '+Math.round(settle)+' ms')
 const d=new DwellSelection(),pt={x:20,y:20},q='Q'
 assert.equal(d.update(q,pt,true,100,800,'direct'),null)
 for(let i=200;i<900;i+=100)assert.equal(d.update(q,pt,true,i,800,'direct'),null)
@@ -103,7 +121,7 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
     gaze.accept(null,performance.now());await delay(100);await dwell(q);check(box.value==='q','brief eye loss did not duplicate')
     gaze.mode='switch';gaze.dwell.reset();gaze.point=null;gaze.cache=null
     const w=keys.find(k=>k.dataset.key==='W'),f=beam(w)
-    gaze.accept(f,performance.now());await delay(130);gaze.accept(f,performance.now())
+    gaze.accept(f,performance.now());await delay(60);gaze.accept(f,performance.now());await delay(60);gaze.accept(f,performance.now());await delay(130);gaze.accept(f,performance.now())
     check(box.value==='q','switch mode cannot dwell type')
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
     check(box.value==='qw','switch confirms gaze target')
