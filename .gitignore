@@ -6,3 +6,7 @@ out/
 *.pfx
 *.p12
 .test-*/
+
+.next-test-*/
+.next-electron-*/
+preview-next.png

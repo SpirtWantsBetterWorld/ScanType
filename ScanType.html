@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KeUeiuhSMM20UL2/eGHHGG0LkBA/t2fiXAr7r5wB9po='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ScanType • Accessible keyboard</title>
 <style>
 *{box-sizing:border-box}
@@ -104,6 +105,7 @@ body:not([data-shape=rounded],[data-shape=square]) .key.active:not(.special){
 body:not([data-shape=rounded],[data-shape=square]) .key.active:not(.special):before{background:var(--highlight)}
 dialog{border:0;border-radius:22px;color:inherit;background:var(--surface);width:min(540px,94%);padding:24px;box-shadow:0 20px 60px #17133333}
 dialog::backdrop{background:#18153970}
+dialog[data-panel=milestone]{border:3px solid var(--ring);box-shadow:0 16px 60px #17133355}dialog[data-panel=milestone] h2:before{content:'⚡';display:block;font-size:42px;line-height:1.4}dialog[data-panel=milestone] #notice,dialog[data-panel=progress] #notice{padding:14px;background:var(--tile);border-radius:12px;border:1px solid var(--edge);font-size:16px}dialog[data-panel=home] h2{margin-bottom:8px;color:var(--accent)}
 dialog h2{font-size:24px}
 dialog p{color:var(--ink);margin:8px 0 18px;line-height:1.5}
 #options{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -117,7 +119,7 @@ dialog p{color:var(--ink);margin:8px 0 18px;line-height:1.5}
 .sample{width:24px;height:24px;background:currentColor;flex-shrink:0}
 #options .wide{grid-column:1/-1}
 #options .exit{height:48px}
-#notice:empty{display:none}
+#notice{white-space:pre-wrap;overflow-wrap:anywhere} #trainingTarget{font-weight:600;color:var(--accent);white-space:pre-wrap} #saveStatus{font-size:13px;color:var(--accent)} body[data-focus=true] .scene,body[data-focus=true] .winter,body[data-focus=true] .forest,body[data-focus=true] .lights{display:none} #notice:empty{display:none}
 #notice{margin:12px 0 0;font-size:14px}
 @media(max-width:500px){
  dialog{padding:16px}
@@ -145,6 +147,23 @@ body[data-shape=circle] .key:not(.special){font-size:clamp(14px,4vw,18px)}
  .active:after,.snowfall{animation:none}
  #snowToggle{display:none}
 }
+
+/* Precision Sweep is a continuous, spatially measured route. */
+body[data-scan=precision] .active:after{animation:none;display:none}
+body[data-scan=precision] .row{gap:0}
+.gap-zone{flex:0 0 var(--safety,10px);min-width:0;align-self:stretch}
+.reverse-zone{flex:0 0 clamp(22px,4.2vw,46px);border-radius:6px;align-self:stretch;padding:0;font-size:clamp(15px,2vw,22px);min-width:0;background:var(--special)}
+.precision-root{position:relative}
+.sweep-marker{position:absolute;top:0;left:0;width:4px;height:24px;background:var(--ring);border:1px solid #202020;border-radius:4px;pointer-events:none;z-index:3;will-change:transform;box-shadow:0 0 0 1px #fff}
+.sweep-marker:before{content:"";position:absolute;width:13px;height:13px;top:50%;left:50%;border:2px solid #202020;background:var(--ring);border-radius:100%;transform:translate(-50%,-50%)}
+.sweep-marker:after{content:"";position:absolute;width:30px;height:4px;top:50%;right:2px;background:var(--ring);opacity:.75}
+.sweep-marker[data-left=true]:after{left:2px;right:auto}
+body[data-trail=off] .sweep-marker:after{display:none}
+body[data-contrast=high] .sweep-marker,body[data-contrast=high] .sweep-marker:before{background:#ffef00;border-color:#000}
+body[data-contrast=high] .active{outline:3px solid #ffef00;outline-offset:1px}
+body[data-reduced=true] .snowfall{animation:none}
+body[data-reduced=true] .sweep-marker:after{display:none}
+@media(prefers-reduced-motion:reduce){.sweep-marker:after{display:none}}
 </style>
 <body data-theme="winter" data-shape="rounded">
 <svg id="winter" class="winter" aria-hidden="true">
@@ -278,17 +297,15 @@ body[data-shape=circle] .key:not(.special){font-size:clamp(14px,4vw,18px)}
 </div>
 </header>
 <section>
-<div class="bar"><h2><label for="writing">Your text</label></h2>
+<div class="bar"><h2><label for="writing" id="docTitle">Your text</label></h2><span id="saveStatus" role="status">Local storage loading…</span>
 <div class="tools"><button id="undo"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/></svg>Undo</button>
 <button id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg><span id="feedback" role="status">Copy</span></button></div></div>
-<textarea id="writing" placeholder="Your words will appear here…"></textarea>
+<p hidden id="trainingTarget" role="status"></p><textarea id="writing" placeholder="Your words will appear here…"></textarea>
 </section>
 <div class="bar"><span class="status" id="state"></span><span id="current"></span></div>
 <div id="board" role="group" aria-label="Scanning keyboard"></div>
 <footer>
-<span>Tap <kbd>Enter</kbd> to select</span>
-<span>Press <kbd>Backspace</kbd> to reverse</span>
-<span>Hold <kbd>Enter</kbd> for settings</span>
+<span id="controlHelp">Hold Enter to move. Release to stop. Tap Enter to confirm.</span>
 <button id="snowToggle" aria-label="Falling snow" aria-pressed="true"><svg aria-hidden="true" viewBox="-11 -11 22 22"><use href="#crystal"/></svg><span id="snowLabel">Snow on</span></button>
 </footer>
 </main>
@@ -303,6 +320,14 @@ const box=get('writing'), board=get('board'), pause=get('pause')
 const settings=get('settings'), options=get('options')
 const speeds=[500,750,1000,1500,2000,3000,5000,8000]
 const sections={
+ mode:{title:'Scanning mode',icon:'M3 12h18M12 3v18',choices:[['precision','Precision Sweep'],['discrete','Traditional discrete']]},
+ threshold:{title:'Hold threshold',icon:'M12 7v5l3 2',choices:[180,250,350,500,700].map(v=>[v,v+' ms'])},
+ safety:{title:'Safety Zones',icon:'M3 6v12m18-12v12',choices:[4,8,12,18,26].map(v=>[v,v+' px'])},
+ reverse:{title:'Reverse velocity',icon:'M19 12H5m5-5-5 5 5 5',choices:[.5,.65,.75,.85,1].map(v=>[v,Math.round(v*100)+'%'])},
+ trail:{title:'Sweep trail',icon:'M3 12h12m3 0h3',choices:[['on','On'],['off','Off']]},
+ contrast:{title:'Selection contrast',icon:'M3 6h18v12H3z',choices:[['theme','Theme'],['high','High contrast']]},
+ reduced:{title:'Reduced motion',icon:'M3 12h18',choices:[[false,'System default'],[true,'Reduced motion']]},
+
  speed:{title:'Time per key',icon:'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',choices:speeds.map(ms=>[ms,durationLabel(ms)])},
  theme:{title:'Themes',icon:'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 4-12-6-12ZM7 11v1m3-5v1m5-1v1m3 2v1',choices:[
   ['winter','Christmas','linear-gradient(140deg,#2ba56a,#064823 60%,#ef4264 61%)'],
@@ -320,7 +345,7 @@ const sections={
   ['mute','Silent'],['wood','Wood tap'],['bubble','Bubble'],['bell','Chime'],['arcade','Arcade'],['harp','Harp']
  ]}
 }
-const prefs={speed:1500,theme:'winter',shape:'rounded',sound:'wood',snow:true}
+const prefs={mode:'precision',threshold:250,safety:12,reverse:.75,trail:'on',contrast:'theme',reduced:false,speed:1500,theme:'winter',shape:'rounded',sound:'wood',snow:true}
 try{
  const saved=JSON.parse(localStorage.getItem('scanTypePrefs')||'{}')
  saved.speed??=Number(localStorage.getItem('scanTypeDelay'))
@@ -329,17 +354,184 @@ try{
  }
  if(typeof saved.snow==='boolean')prefs.snow=saved.snow
 }catch{}
-function savePrefs(){
- try{localStorage.setItem('scanTypePrefs',JSON.stringify(prefs))}catch{}
+
+// BEGIN LOCAL PROFILE MODEL
+const milestones=[[1,'First Word'],[50,'First Conversation'],[100,'The Writer'],[500,'The Essayist'],[1000,'A Thousand Words'],[5000,'The Storyteller'],[10000,'The Author'],[25000,'Master of Words'],[50000,'The Novelist'],[100000,'Word Legend'],[250000,'The Literary Journey'],[500000,'Half a Million'],[1000000,'The Million Word Journey']]
+const trainingDefaults=()=>({status:'paused',start:1,velocity:1,previous:1,target:1.5,interval:50,correct:0,attempts:0,intervals:0,accepted:0,streak:0,cooldown:0,cursor:0,notifications:true,advanced:'paused',advancedIntervals:0})
+const statsDefaults=()=>({words:0,characters:0,activeMs:0,bestWpm:0,days:{},enabled:true,popups:true,notes:0,documents:0,books:0,chapters:0})
+function newProfile(){return {version:2,training:trainingDefaults(),stats:statsDefaults(),achievements:[],prefs:{}}}
+const extras=['training-first','training-comfort','training-flash','advanced-first','first-note','first-document','first-book','first-chapter']
+const achievementNames={'training-first':'First completed training exercise','training-comfort':'Your Comfortable Speed','training-flash':'You’re typing like Flash!','advanced-first':'Advanced Training','first-note':'First Note','first-document':'First Document','first-book':'First Book','first-chapter':'First Chapter'}
+function cleanProfile(value,allowedPreferences){
+ if(!value||value.version!==2||!value.training||!value.stats||!Array.isArray(value.achievements)||!value.prefs||typeof value.prefs!=='object')throw Error('Invalid profile format')
+ const p=newProfile(), t=value.training, st=value.stats
+ const integer=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max
+ const numeric=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max
+ for(const k of ['start','velocity','previous','target']){if(!numeric(t[k],.1,10))throw Error('Invalid speed');p.training[k]=t[k]}
+ if(!['paused','active','completed'].includes(t.status)||!['paused','active','completed'].includes(t.advanced))throw Error('Invalid training status')
+ if(t.status!=='completed'&&t.advanced==='active')throw Error('Advanced training requires standard completion')
+ p.training.status=t.status;p.training.advanced=t.advanced
+ for(const k of ['interval','correct','attempts','intervals','accepted','streak','cooldown','cursor','advancedIntervals']){
+  if(!integer(t[k],1e9))throw Error('Invalid training counter')
+  p.training[k]=t[k]
+ }
+ if(t.interval<10||t.interval>500||t.correct>t.attempts||t.correct>=t.interval*2||t.cursor>10000||typeof t.notifications!=='boolean')throw Error('Inconsistent training')
+ p.training.notifications=t.notifications
+ for(const k of ['words','characters','activeMs','notes','documents','books','chapters']){
+  if(!integer(st[k],Number.MAX_SAFE_INTEGER))throw Error('Invalid statistic')
+  p.stats[k]=st[k]
+ }
+ if(p.stats.words>p.stats.characters||!numeric(st.bestWpm,0,1000)||typeof st.enabled!=='boolean'||typeof st.popups!=='boolean')throw Error('Inconsistent statistics')
+ Object.assign(p.stats,{bestWpm:st.bestWpm,enabled:st.enabled,popups:st.popups})
+ for(const ach of value.achievements){if(typeof ach!=='string'||(!extras.includes(ach)&&!milestones.some(([n])=>ach==='words-'+n)))throw Error('Invalid achievement');if(!p.achievements.includes(ach))p.achievements.push(ach)}
+ for(const [threshold] of milestones){const id='words-'+threshold;const earned=p.stats.words>=threshold;if(p.achievements.includes(id)!==earned)throw Error('Inconsistent word achievements')}
+ // Training achievements are historical and survive an explicit restart.
+ for(const [k,v] of Object.entries(value.prefs)){if(allowedPreferences(k,v))p.prefs[k]=v;else throw Error('Unsupported preference')}
+ return p
 }
+function unlock(profile,id){if(profile.achievements.includes(id))return false;profile.achievements.push(id);return true}
+function wordUnlocks(profile){return milestones.filter(([n])=>profile.stats.words>=n&&unlock(profile,'words-'+n)).map(([n,label])=>({id:'words-'+n,label,n}))}
+function segmentWords(text){
+ if(typeof Intl.Segmenter==='function')return Array.from(new Intl.Segmenter(undefined,{granularity:'word'}).segment(text)).filter(s=>s.isWordLike).map(s=>s.segment)
+ return text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]
+}
+// Conservative append accounting. Edits, paste, reopen, and Undo/Redo never
+// mint words. Each document stores its frontier and pending newly typed token.
+class WordLedger{
+ constructor(data={},text=''){this.frontier=Math.max(0,data.frontier||0);const length=Math.min(4000,Math.max(0,Number.isSafeInteger(data.pendingLength)?data.pendingLength:typeof data.pending==='string'?data.pending.length:0));this.pending=text.slice(Math.max(0,text.length-length))}
+ edit(before,start,end,value,authored){
+  let words=0,characters=0
+  const atEnd=start===end&&end===before.length
+  if(authored)characters=Array.from(value).length
+  if(!authored||!atEnd||start<this.frontier){this.pending='';this.frontier=Math.max(this.frontier,before.length-(end-start)+value.length);return {words,characters}}
+  const total=this.pending+value
+  if(/[\s\p{P}\p{S}]$/u.test(total)&&!/['’]$/.test(total)){
+   words=segmentWords(total).length
+   this.pending=''
+  }else{
+   this.pending=total.slice(-4000)
+  }
+  this.frontier=start+value.length
+  return {words,characters}
+ }
+}
+function trainAttempt(t,correct,advanced=false){
+ t.attempts++;if(correct){t.correct++;t.cursor++}
+ const target=t.interval*(advanced?2:1)
+ if(t.correct<target)return null
+ const accuracy=t.correct/Math.max(t.attempts,1),attempts=t.attempts
+ t.correct=0;t.attempts=0
+ if(advanced)t.advancedIntervals++;else t.intervals++
+ t.streak=accuracy>=.95?t.streak+1:0
+ const cooldown=t.cooldown>0;if(cooldown)t.cooldown--
+ let recommend=null
+ if(t.notifications&&!cooldown){
+  if(!advanced&&t.velocity>=t.target&&t.streak>=2)recommend='finish'
+  else if(t.streak>=2&&t.velocity<10)recommend='increase'
+  else if(accuracy<.85&&t.velocity>.1)recommend='decrease'
+ }
+ return {accuracy,attempts,recommend,multiplier:recommend==='decrease'?.95:advanced?1.025:1.05}
+}
+// Compact versioned binary payload: unsigned LEB128, fixed enumerations,
+// bit flags for achievements and preferences, grouped Crockford Base32 + CRC32.
+const ID_ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
+function base32(bytes){let acc=0,bits=0,r='';for(const b of bytes){acc=(acc<<8)|b;bits+=8;while(bits>=5){bits-=5;r+=ID_ALPHABET[(acc>>>bits)&31]}}if(bits)r+=ID_ALPHABET[(acc<<(5-bits))&31];return r}
+function unbase32(code){let acc=0,bits=0,r=[];for(const char of code){const i=ID_ALPHABET.indexOf(char);if(i<0)throw Error('Invalid code alphabet');acc=(acc<<5)|i;bits+=5;if(bits>=8){bits-=8;r.push((acc>>>bits)&255)}}if(bits&&(acc&((1<<bits)-1)))throw Error('Invalid trailing bits');return r}
+const ID_STATS=['words','characters','activeMs','notes','documents','books','chapters']
+const ID_TRAIN=['interval','correct','attempts','intervals','accepted','streak','cooldown','cursor','advancedIntervals']
+const ID_SPEEDS=['start','velocity','previous','target']
+const ID_STATUS=['paused','active','completed']
+const ID_ACH=[...milestones.map(([n])=>'words-'+n),...extras]
+const ID_PREFS={mode:['precision','discrete'],threshold:[180,250,350,500,700],safety:[4,8,12,18,26],reverse:[.5,.65,.75,.85,1],trail:['on','off'],contrast:['theme','high'],reduced:[false,true],speed:[500,750,1000,1500,2000,3000,5000,8000],theme:['winter','coast','orbit','reef'],shape:['rounded','square','circle','triangle','hex','diamond'],sound:['mute','wood','bubble','bell','arcade','harp'],snow:[false,true]}
+function encodeID(profile){
+ const bytes=[2];const put=n=>{if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid integer');do{const b=n%128;n=Math.floor(n/128);bytes.push(b+(n?128:0))}while(n)}
+ for(const k of ID_STATS)put(profile.stats[k]);put(Math.round(profile.stats.bestWpm*100))
+ for(const k of ID_SPEEDS)put(Math.round(profile.training[k]*10000))
+ for(const k of ID_TRAIN)put(profile.training[k])
+ put(ID_STATUS.indexOf(profile.training.status));put(ID_STATUS.indexOf(profile.training.advanced))
+ put((profile.stats.enabled?1:0)|(profile.stats.popups?2:0)|(profile.training.notifications?4:0))
+ let flags=0;ID_ACH.forEach((id,i)=>{if(profile.achievements.includes(id))flags+=2**i});put(flags)
+ for(const [k,choices] of Object.entries(ID_PREFS)){const i=choices.indexOf(profile.prefs[k]);put(i<0?0:i+1)}
+ const crc=crc32(bytes);bytes.push(crc&255,crc>>>8&255,crc>>>16&255,crc>>>24&255)
+ return 'ST2-'+base32(bytes).match(/.{1,5}/g).join('-')
+}
+function decodeID(code){
+ if(typeof code!=='string'||code.length>1024)throw Error('Code too long')
+ const canonical=code.trim().toUpperCase();if(!canonical.startsWith('ST2-'))throw Error('Unsupported ID version')
+ const raw=unbase32(canonical.slice(4).replace(/[-\s]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1'))
+ if(raw.length<8)throw Error('Incomplete code')
+ const check=raw.splice(-4);if(crc32(raw)!==((check[0]|check[1]<<8|check[2]<<16|check[3]<<24)>>>0))throw Error('Checksum mismatch')
+ if(raw[0]!==2)throw Error('Unsupported payload version')
+ let at=1
+ const get=()=>{let n=0,m=1;for(let i=0;i<8;i++){if(at>=raw.length)throw Error('Truncated code');const b=raw[at++];n+=(b&127)*m;if(!Number.isSafeInteger(n))throw Error('Invalid integer');if(b<128){if(i&&b===0)throw Error('Noncanonical number');return n}m*=128}throw Error('Invalid integer')}
+ const p=newProfile()
+ for(const k of ID_STATS)p.stats[k]=get();p.stats.bestWpm=get()/100
+ for(const k of ID_SPEEDS)p.training[k]=get()/10000
+ for(const k of ID_TRAIN)p.training[k]=get()
+ p.training.status=ID_STATUS[get()];p.training.advanced=ID_STATUS[get()]
+ const f=get();if(f>7)throw Error('Invalid flags');p.stats.enabled=!!(f&1);p.stats.popups=!!(f&2);p.training.notifications=!!(f&4)
+ const flags=get();if(flags>=2**ID_ACH.length)throw Error('Invalid achievements');ID_ACH.forEach((id,i)=>{if(Math.floor(flags/2**i)%2)p.achievements.push(id)})
+ for(const [k,values] of Object.entries(ID_PREFS)){const v=get();if(v>values.length)throw Error('Invalid preference');if(v)p.prefs[k]=values[v-1]}
+ if(at!==raw.length)throw Error('Unexpected data')
+ return cleanProfile(p,(k,v)=>ID_PREFS[k]?.includes(v))
+}
+// END LOCAL PROFILE MODEL
+
+let profile=newProfile(), profileDirty=false, profileTimer=0, profileWarning='',profileRevision=0,profileWriteChain=Promise.resolve()
+try{
+ const existing=localStorage.getItem('scanTypeProfileV2')
+ if(existing){const data=JSON.parse(existing);profile=cleanProfile(data,(k,v)=>ID_PREFS[k]?.includes(v));profileRevision=Number.isSafeInteger(data.savedRevision)?data.savedRevision:0;Object.assign(prefs,profile.prefs);if(data.stats?.days&&typeof data.stats.days==='object')profile.stats.days=data.stats.days}
+}catch{profileWarning='Stored profile could not be read. Original data was not changed.'}
+profile.prefs={...prefs}
+let blockProfileSave=!!profileWarning
+function saveProfile(now=false){
+ profile.prefs={...prefs}
+ profileDirty=true
+ clearTimeout(profileTimer)
+ const persist=()=>{
+  if(blockProfileSave)return false
+  try{profileRevision=Math.max(Date.now(),profileRevision+1);const snapshot={...profile,savedRevision:profileRevision};localStorage.setItem('scanTypeProfileV2',JSON.stringify(snapshot));profileDirty=false;profileWarning='';mirrorProfile(snapshot);return true}
+  catch{profileWarning='Profile not saved — local storage is unavailable.';get('state').textContent=profileWarning;return false}
+ }
+ if(now)return persist()
+ profileTimer=setTimeout(persist,300)
+ return true
+}
+function savePrefs(){saveProfile(true);try{localStorage.setItem('scanTypePrefs',JSON.stringify(prefs))}catch{}}
+let currentLedger=new WordLedger(), lastWrite=0, sessionChars=0, sessionMs=0
+let notices=[]
+function countWriting(before,start,end,value,authored){
+ if(guided||textPrompt)return
+ const change=currentLedger.edit(before,start,end,value,authored)
+ if(!authored||!profile.stats.enabled)return
+ const st=profile.stats, now=performance.now()
+ if(lastWrite&&now-lastWrite<=60000){const d=now-lastWrite;st.activeMs+=Math.round(d);sessionMs+=d}else{sessionMs=0;sessionChars=0}
+ lastWrite=now;st.words+=change.words;st.characters+=change.characters;sessionChars+=change.characters
+ if(sessionMs>=60000&&sessionChars>=25)st.bestWpm=Math.max(st.bestWpm,Math.round(sessionChars*1200000/sessionMs)/100)
+ const day=new Date().toLocaleDateString('en-CA')
+ st.days[day]=(st.days[day]||0)+change.words
+ const dates=Object.keys(st.days).sort();for(const d of dates.slice(0,Math.max(0,dates.length-366)))delete st.days[d]
+ const unlocked=wordUnlocks(profile)
+ if(st.popups&&unlocked.length)notices.push(...unlocked)
+ saveProfile()
+}
+window.addEventListener('pagehide',()=>{if(profileDirty)saveProfile(true)})
+
 function currentLabel(id){
  return sections[id].choices.find(([value])=>value===prefs[id])[1]
 }
 function applyPrefs(){
+ document.body.dataset.scan=prefs.mode
+ document.body.dataset.trail=prefs.trail
+ document.body.dataset.contrast=prefs.contrast
+ document.body.dataset.reduced=String(prefs.reduced)
+ board.style.setProperty('--safety',prefs.safety+'px')
+ get('controlHelp').textContent=prefs.mode==='precision'?'Hold Enter to move. Release to stop. Tap Enter to confirm.':'Tap Enter to select. Backspace reverses. Hold Enter for settings.'
  document.body.dataset.theme=prefs.theme
  document.body.dataset.shape=prefs.shape
  get('themeName').textContent=prefs.theme==='winter'?'Christmas & New Year':currentLabel('theme')
- get('duration').textContent=durationLabel(prefs.speed)
+ get('duration').textContent=durationLabel(prefs.speed)+' · '+profile.training.velocity.toFixed(2)+'x'
  get('winter').classList.toggle('still',!prefs.snow)
  get('snowToggle').setAttribute('aria-pressed',String(prefs.snow))
  get('snowLabel').textContent=prefs.snow?'Snow on':'Snow off'
@@ -397,6 +589,7 @@ get('snowToggle').onclick=()=>{
 }
 let keys=[], index=0, caps=false, numbers=false, paused=false, timer, feedbackTimer
 const historyStack=[]
+const HISTORY_BUDGET=6000000
 const layouts=[
  ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'],
  ['1234567890','@#$%&*+-=',"():;/\"'"]
@@ -408,13 +601,26 @@ function build(){
  rows[1].push('Delete')
  rows[2].unshift('Caps')
  rows[2].push('?')
- rows.push([numbers?'ABC':'123',',','Space','.','New line'])
+ rows.push([numbers?'ABC':'123',',','Space','.','New line','Menu'])
  const sizes={Caps:2,Space:4,'New line':2.5,'123':1.5,ABC:1.5}
  for(const row of rows){
   const line=document.createElement('div')
   line.className='row'
   board.append(line)
-  for(const name of row){
+  let ordinary=0
+  for(let i=0;i<row.length;i++){
+   const name=row[i]
+   if(prefs.mode==='precision'&&i>0){
+    const previous=row[i-1]
+    if(/^[A-Z0-9]$/.test(previous))ordinary++
+    const reverse=ordinary>0&&ordinary%3===0&&/^[A-Z0-9]$/.test(previous)&&/^[A-Z0-9]$/.test(name)
+    const gap=document.createElement(reverse?'button':'span')
+    gap.className=reverse?'reverse-zone':'gap-zone'
+    gap.dataset.region=reverse?'reverse':'safety'
+    if(reverse){gap.textContent='←';gap.title='Reverse sweep';gap.setAttribute('aria-label','Reverse sweep direction');gap.onclick=()=>reversePrecision()}
+    else gap.setAttribute('aria-hidden','true')
+    line.append(gap)
+   }
    const button=document.createElement('button')
    button.className='key'+(name.length>1?' special':'')
    button.style.setProperty('--size',sizes[name]||1)
@@ -432,12 +638,14 @@ function build(){
    button.onclick=()=>{
     resetGesture()
     index=position
+    if(prefs.mode==='precision')positionOn(button)
     choose(name)
    }
    keys.push(button)
    line.append(button)
   }
  }
+ if(prefs.mode==='precision'&&typeof requestAnimationFrame==='function')invalidatePrecision()
 }
 function advance(){
  index=(index+direction+keys.length)%keys.length
@@ -445,13 +653,15 @@ function advance(){
 }
 function scan(){
  clearTimeout(timer)
+ if(prefs.mode==='precision'){refreshPrecision();return}
+ if(marker){marker.remove();marker=null}
  for(const key of document.querySelectorAll('.active'))key.classList.remove('active','frozen','pressed')
  get('state').textContent=paused?'Paused':direction===1?'Scanning forward →':'← Scanning backward'
  get('current').textContent=caps?'Uppercase':'Lowercase'
  if(document.hidden||(!settings.open&&paused))return
  const key=settings.open?options.children[optionIndex]:keys[index]
  // Keep settings reachable even when the keyboard is scanning very quickly.
- const interval=settings.open?Math.max(1500,prefs.speed):prefs.speed
+ const interval=settings.open?Math.max(1500,prefs.speed):prefs.speed/profile.training.velocity
  key.style.setProperty('--delay',interval+'ms')
  key.classList.add('active')
  if(settings.open&&settings.scrollHeight>settings.clientHeight)key.scrollIntoView({block:'nearest'})
@@ -467,11 +677,16 @@ function scan(){
  },interval)
 }
 function remember(){
+ redoStack.length=0
  historyStack.push([box.value,box.selectionStart,box.selectionEnd])
- if(historyStack.length>100)historyStack.shift()
+ while(historyStack.length>100||historyStack.reduce((n,h)=>n+h[0].length,0)>HISTORY_BUDGET&&historyStack.length>1)historyStack.shift()
 }
-box.onbeforeinput=remember
+let manualEdit=null
+box.onbeforeinput=e=>{remember();manualEdit={before:box.value,start:box.selectionStart,end:box.selectionEnd,value:e.data||'',authored:e.inputType==='insertText'&&typeof e.data==='string'&&Array.from(e.data).length===1}}
+box.oninput=()=>{if(manualEdit){const m=manualEdit;countWriting(m.before,m.start,m.end,m.value,m.authored);manualEdit=null}queueDraftSave()}
 function choose(name){
+ if(writerLoading)return
+ if(name==='Menu'){openSmart();return}
  playSound()
  if(['Caps','123','ABC'].includes(name)){
   if(name==='Caps')caps=!caps
@@ -484,20 +699,25 @@ function choose(name){
   }
   const value=({'Delete':'','Space':' ','New line':'\n'})[name]??(caps?name:name.toLowerCase())
   if(value||start!==end){
+   if(guided){trainingCharacter(value);return}
    remember()
+   countWriting(box.value,start,end,value,name!=='Delete')
    box.setRangeText(value,start,end,'end')
+   queueDraftSave()
    box.scrollTop=box.scrollHeight
   }
  }
+ if(prefs.mode==='precision'){refreshPrecision();return}
  advance()
 }
+const redoStack=[]
 get('undo').onclick=()=>{
  const last=historyStack.pop()
- if(last){box.value=last[0];box.setSelectionRange(last[1],last[2])}
+ if(last){currentLedger.pending='';redoStack.push([box.value,box.selectionStart,box.selectionEnd]);box.value=last[0];box.setSelectionRange(last[1],last[2]);queueDraftSave()}
 }
 get('copy').onclick=async()=>{
  let result='Copied!'
- try{await navigator.clipboard.writeText(box.value)}
+ try{if(window.scanTypeDesktop){if(!await window.scanTypeDesktop.writeClipboard(box.value))throw Error('Copy failed')}else await navigator.clipboard.writeText(box.value)}
  catch{
   const a=box.selectionStart,b=box.selectionEnd
   box.select()
@@ -515,12 +735,15 @@ function updatePause(){
 pause.onclick=()=>{resetGesture();paused=!paused;updatePause()}
 function durationLabel(ms){return ms/1000+' sec'}
 function closeSettings(){
+ resetGesture()
  settings.close()
  category=null
+ invalidatePrecision()
  scan()
 }
 function updateHint(){
  if(!settings.open)return
+ if(prefs.mode==='precision'){get('hint').textContent='Hold Enter to move. Release to stop. Tap to confirm.';return}
  get('hint').textContent=press?'Release Enter to start scanning.':
   category==='sound'?'Select a sound to hear it. Hold Enter to finish.':
   'Tap Enter to select. Hold Enter to finish.'
@@ -537,6 +760,7 @@ function menuButton(label,action,style=''){
  return button
 }
 function showMenu(id=null){
+ settings.dataset.panel='standard'
  category=id
  optionIndex=0
  get('heading').textContent=id?sections[id].title:'Settings'
@@ -556,13 +780,15 @@ function showMenu(id=null){
     prefs[id]=value
     applyPrefs()
     savePrefs()
-    if(id==='speed'){closeSettings();return}
+    if(id==='mode'||id==='safety'){build();invalidatePrecision()}
+    if(id==='speed'&&prefs.mode==='discrete'){closeSettings();return}
     for(const item of options.querySelectorAll('[aria-pressed]')){
      item.setAttribute('aria-pressed',String(item===button))
     }
     if(id==='sound')playSound()
     // Keep the page open for comparisons, with Done next for switch users.
     optionIndex=options.children.length-1
+    if(prefs.mode==='precision')invalidatePrecision()
     scan()
    })
    button.setAttribute('aria-pressed',String(prefs[id]===value))
@@ -577,19 +803,618 @@ function showMenu(id=null){
   }
   menuButton('Back',()=>showMenu(),'exit')
  }
+ if(!id){menuButton('Adaptive Training',()=>openTrainingMenu(false));menuButton('Advanced Training',()=>openTrainingMenu(true));menuButton('Personal progress settings',openStatsSettings)}
+ menuButton('Smart Menu',openSmart,'exit')
  menuButton('Done',closeSettings,id?'exit':'exit wide')
  if(!settings.open)settings.showModal()
  else get('heading').focus({preventScroll:true})
  settings.scrollTop=0
  updateHint()
+ invalidatePrecision()
  scan()
 }
 settings.oncancel=event=>{event.preventDefault();resetGesture();closeSettings()}
 get('openSettings').onclick=()=>{resetGesture();showMenu()}
 applyPrefs()
 
+// BEGIN PRECISION MODEL
+class SweepModel {
+ constructor(regions, multiplier=.75){
+  this.multiplier=multiplier
+  let sum=0
+  this.regions=regions.map(r=>{
+   const cost=Math.max(.01,r.length)/(r.type==='reverse'?multiplier:1)
+   const entry={...r,start:sum,end:sum+cost}
+   sum+=cost
+   return entry
+  })
+  this.length=sum
+ }
+ wrap(v){return ((v%this.length)+this.length)%this.length}
+ at(v){
+  const cost=this.wrap(v)
+  let lo=0, hi=this.regions.length-1
+  while(lo<hi){const m=(lo+hi)>>1;if(cost>=this.regions[m].end)lo=m+1;else hi=m}
+  const r=this.regions[lo],f=(cost-r.start)/(r.end-r.start)
+  return {region:r,f,cost,x:r.x1+(r.x2-r.x1)*f,y:r.y1+(r.y2-r.y1)*f}
+ }
+ move(cost,elapsed,velocity,direction){return this.wrap(cost+Math.max(0,elapsed)*velocity*direction)}
+ middle(region){return (region.start+region.end)/2}
+}
+class PrecisionInput {
+ constructor({threshold=250,move,confirm,begin,stop,clock=()=>performance.now()}){
+  Object.assign(this,{threshold,move,confirm,begin,stop,clock,state:'STATIONARY'})
+  this.started=0
+ }
+ down(t){if(this.state!=='STATIONARY')return false;this.started=t;this.state='PRESS_PENDING';return true}
+ tick(t){if(this.state==='PRESS_PENDING'&&t-this.started>=this.threshold){this.state='SWEEPING';this.begin(this.started+this.threshold)}}
+ up(t){
+  if(this.state==='STATIONARY')return 'ignored'
+  this.tick(t)
+  const sweeping=this.state==='SWEEPING'
+  this.state='STATIONARY'
+  if(sweeping){this.move(t);this.stop(t);return 'stop'}
+  this.confirm(t);return 'confirm'
+ }
+ cancel(){this.state='STATIONARY'}
+}
+// END PRECISION MODEL
+let precision=null, precisionRoot=null, precisionCursor=0, savedBoard=null, marker=null, activeRegion=null
+let precisionDirty=true, precisionFrame=0, sweepFrom=0, sweepStart=0, sweepDirection=1, precisionVelocity=0
+function timeOf(event){
+ const now=performance.now(), t=event.timeStamp
+ return Number.isFinite(t)&&t>0&&t<=now+1000?t:now
+}
+function captureCursor(){
+ if(!precision||precisionRoot!==board)return
+ const p=precision.at(precisionCursor)
+ savedBoard={id:p.region.el?.dataset.key,f:p.f,direction:sweepDirection,relative:p.cost/precision.length}
+}
+function invalidatePrecision(){
+ if(prefs.mode!=='precision')return
+ captureCursor()
+ precisionDirty=true
+ if(typeof requestAnimationFrame==='function'&&!precisionFrame)precisionFrame=requestAnimationFrame(precisionPaint)
+}
+function buildPrecision(){
+ const root=settings.open?options:board
+ if(precisionRoot===board&&root!==board)captureCursor()
+ if(marker){marker.remove();marker=null}
+ if(activeRegion)activeRegion.classList.remove('active')
+ activeRegion=null
+ const layout=Array.from(root.querySelectorAll(settings.open?'button':'.key,.reverse-zone,.gap-zone'))
+ if(!layout.length)return false
+ const bounds=root.getBoundingClientRect()
+ if(!bounds.width||!bounds.height)return false
+ const groups=[]
+ for(const el of layout){
+  const rect=el.getBoundingClientRect()
+  if(rect.width<.01||rect.height<.01)continue
+  let group=groups.find(g=>Math.abs(g.y-rect.top)<2)
+  if(!group){group={y:rect.top,entries:[]};groups.push(group)}
+  group.entries.push({el,rect})
+ }
+ groups.sort((a,b)=>a.y-b.y)
+ const regions=[]
+ function add(type,el,x1,y1,x2,y2){
+  const length=Math.hypot(x2-x1,y2-y1)
+  if(length>.001)regions.push({type,el,x1,y1,x2,y2,length})
+ }
+ let last=null
+ for(let i=0;i<groups.length;i++){
+  const entries=groups[i].entries.sort((a,b)=>a.rect.left-b.rect.left)
+  const sign=i%2===0?1:-1
+  if(sign===-1)entries.reverse()
+  for(const {el,rect} of entries){
+   const x1=(sign===1?rect.left:rect.right)-bounds.left
+   const x2=(sign===1?rect.right:rect.left)-bounds.left
+   const y=rect.top+rect.height/2-bounds.top
+   if(last)add('safety',null,last.x,last.y,x1,y)
+   add(el.dataset.region||'key',el,x1,y,x2,y)
+   last={x:x2,y}
+  }
+ }
+ if(!regions.length)return false
+ // Wrap through a non-selectable route outside the keyboard instead of teleporting.
+ const first=regions[0]
+ if(last){
+  const edge=last.x<bounds.width/2?-8:bounds.width+8
+  const firstEdge=first.x1<bounds.width/2?-8:bounds.width+8
+  add('safety',null,last.x,last.y,edge,last.y)
+  add('safety',null,edge,last.y,edge,-8)
+  add('safety',null,edge,-8,firstEdge,-8)
+  add('safety',null,firstEdge,-8,firstEdge,first.y1)
+  add('safety',null,firstEdge,first.y1,first.x1,first.y1)
+ }
+ const previous=precision&&precisionRoot===root?precision.at(precisionCursor):null
+ precision=new SweepModel(regions,prefs.reverse)
+ precisionRoot=root
+ const restore=root===board?savedBoard:null
+ let region=restore&&precision.regions.find(r=>r.el?.dataset.key===restore.id&&restore.id)
+ if(region){precisionCursor=region.start+(region.end-region.start)*restore.f;sweepDirection=restore.direction}
+ else if(restore){precisionCursor=precision.wrap(restore.relative*precision.length);sweepDirection=restore.direction}
+ else if(previous){const same=precision.regions.find(r=>r.el===previous.region.el&&r.el);precisionCursor=same?same.start+(same.end-same.start)*previous.f:precision.middle(precision.regions[0])}
+ else precisionCursor=precision.middle(precision.regions[0])
+ if(root===board)savedBoard=null
+ root.classList.add('precision-root')
+ marker=document.createElement('span')
+ marker.className='sweep-marker'
+ marker.setAttribute('aria-hidden','true')
+ root.append(marker)
+ precisionVelocity=(board.clientWidth/10||60)/prefs.speed*profile.training.velocity
+ precisionDirty=false
+ return true
+}
+function renderPrecision(){
+ if(!precision||!marker)return
+ const p=precision.at(precisionCursor), region=p.region
+ const selected=region.type!=='safety'?region.el:null
+ if(activeRegion!==selected){
+  activeRegion?.classList.remove('active')
+  activeRegion=selected
+  activeRegion?.classList.add('active')
+  if(settings.open&&selected)selected.scrollIntoView({block:'nearest',inline:'nearest'})
+  get('current').textContent=region.type==='reverse'?'Reverse direction':selected?selected.dataset.key||selected.textContent:'Safety zone • no selection'
+ }
+ const left=(region.x2-region.x1)*sweepDirection<0
+ marker.dataset.left=String(left)
+ marker.style.transform='translate3d('+Math.round(p.x*100)/100+'px,'+(Math.round(p.y*100)/100-12)+'px,0)'
+ if(precision.lastDirection!==sweepDirection){precision.lastDirection=sweepDirection;for(const r of precision.regions)if(r.type==='reverse'&&r.el&&r.el.dataset.arrow!==String((r.x2-r.x1)*sweepDirection>0)){
+  const arrowLeft=(r.x2-r.x1)*sweepDirection>0
+  r.el.dataset.arrow=String(arrowLeft);r.el.textContent=arrowLeft?'←':'→'
+ }}
+}
+function precisionPaint(t){
+ precisionFrame=0
+ if(prefs.mode!=='precision'){marker?.remove();marker=null;return}
+ if(precisionDirty&&!buildPrecision())return
+ if(pInput.state==='SWEEPING')movePrecision(t)
+ else renderPrecision()
+ if(pInput.state==='SWEEPING'||pInput.state==='PRESS_PENDING')precisionFrame=requestAnimationFrame(precisionPaint)
+}
+function refreshPrecision(){
+ if(typeof requestAnimationFrame!=='function')return
+ if(!precision||precisionRoot!==(settings.open?options:board)||precisionDirty)invalidatePrecision()
+ else renderPrecision()
+ get('state').textContent=profileWarning?'Profile storage warning — '+profileWarning:paused?'Paused — tap Enter to resume':pInput.state==='SWEEPING'?'Sweeping — release to stop':'Stopped — tap to confirm, hold to move'
+}
+function positionOn(button){
+ if(precisionDirty||!precision)buildPrecision()
+ const region=precision?.regions.find(r=>r.el===button)
+ if(region){precisionCursor=precision.middle(region);renderPrecision()}
+}
+function beginPrecision(t){
+ if(precisionDirty||!precision)buildPrecision()
+ sweepFrom=precisionCursor;sweepStart=t
+ refreshPrecision()
+ if(!precisionFrame)precisionFrame=requestAnimationFrame(precisionPaint)
+}
+function movePrecision(t){
+ if(!precision)return
+ precisionCursor=precision.move(sweepFrom,t-sweepStart,precisionVelocity,sweepDirection)
+ renderPrecision()
+}
+function reversePrecision(){sweepDirection*=-1;playSound(true);renderPrecision()}
+function confirmPrecision(){
+ if(paused){paused=false;updatePause();return}
+ if(precisionDirty||!precision){if(!buildPrecision())return}
+ const r=precision.at(precisionCursor).region
+ if(r.type==='reverse'){reversePrecision();return}
+ if(r.type==='key'&&r.el){
+  if(settings.open)r.el.click()
+  else choose(r.el.dataset.key)
+ }
+ refreshPrecision();showQueuedNotice()
+}
+const pInput=new PrecisionInput({move:movePrecision,begin:beginPrecision,confirm:confirmPrecision,stop:refreshPrecision})
+
+// Transactional local Writer storage, separate from portable profile data.
+const DOC_LIMIT=20000000
+let wordWorker=null, wordJob=0
+const wordJobs=new Map()
+function countDocumentWords(text){
+ if(text.length<4000||typeof Worker!=='function')return Promise.resolve(segmentWords(text).length)
+ try{
+  if(!wordWorker){
+   const source="onmessage=e=>{let n=0;if(typeof Intl.Segmenter==='function'){for(const x of new Intl.Segmenter(undefined,{granularity:'word'}).segment(e.data.text))if(x.isWordLike)n++}else n=(e.data.text.match(/[\\p{L}\\p{N}]+/gu)||[]).length;postMessage({id:e.data.id,n})}"
+   const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+   wordWorker=new Worker(url);URL.revokeObjectURL(url)
+   wordWorker.onmessage=e=>{const job=wordJobs.get(e.data.id);if(job){wordJobs.delete(e.data.id);job.resolve(e.data.n)}}
+   wordWorker.onerror=()=>{for(const job of wordJobs.values())job.reject(Error('Word-count worker failed'));wordJobs.clear();wordWorker.terminate();wordWorker=null}
+  }
+  return new Promise((resolve,reject)=>{const id=++wordJob;wordJobs.set(id,{resolve,reject});wordWorker.postMessage({id,text})}).catch(()=>segmentWords(text).length)
+ }catch{return Promise.resolve(segmentWords(text).length)}
+}
+class DocumentStore{
+ constructor(){this.db=null}
+ async open(){
+  if(this.db)return this.db
+  this.db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('ScanTypeWriter',2)
+   req.onupgradeneeded=()=>{const db=req.result;for(const name of ['meta','content','workspace'])if(!db.objectStoreNames.contains(name))db.createObjectStore(name,{keyPath:'id'})}
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Close another ScanType window to continue.'))
+  })
+  return this.db
+ }
+ async transact(stores,mode,work){
+  const db=await this.open()
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction(stores,mode), result={}
+   tx.oncomplete=()=>resolve(result.value)
+   tx.onabort=tx.onerror=()=>reject(tx.error||Error('Local storage transaction failed'))
+   try{work(tx,result)}catch(e){tx.abort();reject(e)}
+  })
+ }
+ get(store,id){return this.transact([store],'readonly',(tx,r)=>{const req=tx.objectStore(store).get(id);req.onsuccess=()=>r.value=req.result})}
+ list(){return this.transact(['meta'],'readonly',(tx,r)=>{const req=tx.objectStore('meta').getAll();req.onsuccess=()=>r.value=req.result})}
+ async save(meta,text,ledger,workspace){
+  if(typeof text!=='string'||text.length>DOC_LIMIT)throw Error('Document exceeds the supported 20 million character limit.')
+  const now=Date.now(),m={...meta,updated:now,words:await countDocumentWords(text)}
+  await this.transact(['meta','content','workspace'],'readwrite',(tx)=>{
+   const c=tx.objectStore('content'),q=c.get(m.id)
+   q.onsuccess=()=>{
+    const prior=q.result, versions=Array.isArray(prior?.versions)?prior.versions.slice(-4):[]
+    // Retain bounded checkpoints only (at least five minutes apart), not every keystroke.
+    if(prior&&prior.text!==text&&(!versions.length||now-versions.at(-1).at>=300000)&&prior.text.length<=4000000)versions.push({at:now,text:prior.text,ledger:prior.ledger})
+    c.put({id:m.id,text,ledger:{frontier:ledger.frontier,pendingLength:ledger.pendingLength??ledger.pending?.length??0},versions})
+    tx.objectStore('meta').put(m)
+    if(workspace)tx.objectStore('workspace').put({id:'current',document:m.id})
+   }
+  })
+  return m
+ }
+ async updateMeta(meta){await this.transact(['meta'],'readwrite',tx=>tx.objectStore('meta').put(meta))}
+ async replaceAll(records){
+  await this.transact(['meta','content'],'readwrite',tx=>{for(const entry of records){tx.objectStore('meta').put(entry.meta);tx.objectStore('content').put(entry.content)}})
+ }
+}
+const docStore=new DocumentStore()
+function mirrorProfile(snapshot){
+ if(typeof indexedDB==='undefined')return
+ const payload=structuredClone(snapshot)
+ profileWriteChain=profileWriteChain.catch(()=>{}).then(()=>docStore.transact(['workspace'],'readwrite',tx=>tx.objectStore('workspace').put({id:'profile',value:payload})))
+ profileWriteChain.catch(()=>{profileWarning='Profile snapshot could not be committed locally.'})
+}
+async function flushProfileMirror(){await profileWriteChain}
+
+let writerLoading=typeof indexedDB!=='undefined'
+let currentDoc={id:'scratch',type:'draft',title:'Your text',parent:null,order:0}, docReady=false,docDirty=false,docTimer=0,docEpoch=0,docSaving=Promise.resolve(), textPrompt=null
+function saveStatus(label){get('saveStatus').textContent=label}
+function currentSnapshot(){return {meta:{...currentDoc},text:box.value,ledger:{frontier:currentLedger.frontier,pendingLength:currentLedger.pending.length},epoch:docEpoch}}
+function queueDraftSave(){
+ if(!docReady||guided||textPrompt)return
+ docDirty=true;docEpoch++;saveStatus('Saving locally…');clearTimeout(docTimer);docTimer=setTimeout(()=>flushDraftSave(),160)
+}
+function flushDraftSave(){
+ clearTimeout(docTimer)
+ if(!docReady||!docDirty||guided||textPrompt)return docSaving
+ const shot=currentSnapshot()
+ docDirty=false
+ docSaving=docSaving.catch(()=>{}).then(async()=>{
+  try{const saved=await docStore.save(shot.meta,shot.text,shot.ledger,true)
+   if(currentDoc.id===saved.id&&shot.epoch===docEpoch){currentDoc=saved;saveStatus('Saved locally · '+saved.words+' words')}
+  }catch(e){if(currentDoc.id===shot.meta.id)docDirty=true;saveStatus('NOT SAVED — '+e.message);throw e}
+ })
+ docSaving.catch(()=>{});return docSaving
+}
+async function initWriter(){
+ if(typeof indexedDB==='undefined')return
+ box.readOnly=true
+ try{
+  const durable=await docStore.get('workspace','profile')
+  if(durable?.value&&Number.isSafeInteger(durable.value.savedRevision)&&durable.value.savedRevision>profileRevision){
+   const value=durable.value,validated=cleanProfile(value,(k,v)=>ID_PREFS[k]?.includes(v))
+   if(value.stats?.days&&typeof value.stats.days==='object')validated.stats.days=value.stats.days
+   profile=validated;profileRevision=value.savedRevision;Object.assign(prefs,profile.prefs);blockProfileSave=false;profileWarning='';applyPrefs();build();updatePause()
+  }
+  const workspace=await docStore.get('workspace','current')
+  const id=workspace?.document||'scratch'
+  const m=await docStore.get('meta',id),c=await docStore.get('content',id)
+  if(!docDirty&&box.value===''){if(m)currentDoc=m;if(c){box.value=c.text;currentLedger=new WordLedger(c.ledger,c.text);box.setSelectionRange(box.value.length,box.value.length)}}
+  docReady=true;get('docTitle').textContent=currentDoc.title;saveStatus('Local storage ready')
+  if(box.value&&!c)queueDraftSave()
+ }catch(e){saveStatus('Local storage unavailable — export your work before closing.')}
+ finally{writerLoading=false;box.readOnly=false}
+}
+window.addEventListener('pagehide',()=>{flushDraftSave()})
+async function switchDocument(meta,close=true){
+ if(guided)endGuided()
+ await flushDraftSave()
+ const c=await docStore.get('content',meta.id)
+ currentDoc={...meta};box.value=c?.text||'';box.setSelectionRange(box.value.length,box.value.length)
+ currentLedger=new WordLedger(c?.ledger||{frontier:box.value.length},box.value);historyStack.length=redoStack.length=0
+ docEpoch++;get('docTitle').textContent=meta.title
+ docDirty=true;await flushDraftSave();if(close)closeSettings()
+}
+function randomID(){return typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16)).join('-')}
+function startTextPrompt(title,initial,callback){
+ if(guided)endGuided()
+ if(textPrompt)return
+ flushDraftSave().catch(()=>{})
+ textPrompt={title,callback,original:box.value,start:box.selectionStart,end:box.selectionEnd,history:historyStack.slice(),redo:redoStack.slice()}
+ box.value=initial;box.setSelectionRange(initial.length,initial.length);get('docTitle').textContent=title
+ closeSettings();get('saveStatus').textContent='Enter text; select Menu to confirm or cancel.'
+}
+function endTextPrompt(commit){
+ const prompt=textPrompt;if(!prompt)return
+ const value=box.value;textPrompt=null;box.value=prompt.original;box.setSelectionRange(prompt.start,prompt.end);historyStack.splice(0,historyStack.length,...prompt.history);redoStack.splice(0,redoStack.length,...prompt.redo)
+ get('docTitle').textContent=currentDoc.title;saveStatus('Local writing')
+ if(commit)Promise.resolve(prompt.callback(value)).catch(e=>view('Action could not be completed',[['Return',closeSettings]],e.message))
+ else closeSettings()
+}
+async function openLibrary(type,filter='',page=0){
+ if(!docReady)return view('Local storage unavailable',[['Return',closeSettings]],'No document is being saved until local storage is available.')
+ try{
+ const list=(await docStore.list()).filter(d=>d.type===type&&!d.deleted&&(!filter||d.title.toLowerCase().includes(filter.toLowerCase()))).sort((a,b)=>b.updated-a.updated)
+ const title=type==='book'?'My Books':type==='note'?'My Notes':'My Documents'
+ view(title,[['Create '+type,()=>startTextPrompt('Name your '+type,'',name=>createItem(type,name))],['Search titles',()=>startTextPrompt('Search titles','',q=>openLibrary(type,q))],
+ ...list.slice(page*20,page*20+20).map(d=>[d.title,()=>d.type==='book'?openBook(d):openDocumentActions(d)]),...(page>0?[['Previous page',()=>openLibrary(type,filter,page-1)]]:[]),...(list.length>(page+1)*20?[['Next page',()=>openLibrary(type,filter,page+1)]]:[]),['Recently deleted',()=>openDeleted(type)],['Backup and restore',openBackup],['Back',openHome],['Return',closeSettings]],list.length+' item(s) · page '+(page+1)+'/'+Math.max(1,Math.ceil(list.length/20))+'. All writing is stored locally.')
+ }catch(e){view('Library unavailable',[['Return',closeSettings]],e.message)}
+}
+async function createItem(type,name,parent=null){
+ const title=name.trim().slice(0,160)||('Untitled '+type),all=await docStore.list()
+ const meta={id:randomID(),type,title,parent,order:type==='chapter'?Math.max(0,...all.filter(m=>m.parent===parent).map(m=>m.order||0))+1:0,updated:Date.now(),deleted:false}
+ await docStore.save(meta,'',new WordLedger(),false)
+ const key={note:'notes',document:'documents',book:'books',chapter:'chapters'}[type]
+ if(profile.stats.enabled)profile.stats[key]++
+ const ach='first-'+type;unlock(profile,ach);saveProfile(true)
+ if(type==='book')await openBook(meta);else await switchDocument(meta)
+}
+async function openBook(book){
+ const list=(await docStore.list()).filter(d=>d.type==='chapter'&&d.parent===book.id&&!d.deleted).sort((a,b)=>a.order-b.order)
+ view(book.title, [['Create chapter',()=>startTextPrompt('Name your chapter','',name=>createItem('chapter',name,book.id))],...list.map((d,i)=>[(i+1)+'. '+d.title+' · '+d.words+' words',()=>openDocumentActions(d)]),
+ ['Rename book',()=>startTextPrompt('Rename book',book.title,async name=>{book.title=name.trim().slice(0,160)||book.title;await docStore.updateMeta(book);openBook(book)})],
+ ['Export book TXT',()=>exportBook(book,list,'txt')],['Export book DOCX',()=>exportBook(book,list,'docx')],['Export book PDF',()=>exportBook(book,list,'pdf')],['Back',()=>openLibrary('book')],['Return',closeSettings]],
+ list.length+' chapter(s) · '+list.reduce((sum,d)=>sum+(d.words||0),0)+' words')
+}
+async function openDocumentActions(meta){
+ const back=async()=>meta.type==='chapter'?openBook(await docStore.get('meta',meta.parent)):openLibrary(meta.type)
+ const actions=[['Continue writing',()=>switchDocument(meta)],['Rename',()=>startTextPrompt('Rename',meta.title,async v=>{meta.title=v.trim().slice(0,160)||meta.title;await docStore.updateMeta(meta);if(currentDoc.id===meta.id){currentDoc.title=meta.title;get('docTitle').textContent=meta.title}openDocumentActions(meta)})],
+ ['Export TXT',()=>exportItem(meta,'txt')],['Export DOCX',()=>exportItem(meta,'docx')],['Export PDF',()=>exportItem(meta,'pdf')],['Version history',()=>openHistory(meta)],
+ ['Move to Recently Deleted',()=>view('Delete this item?',[['Keep',()=>openDocumentActions(meta)],['Move to Recently Deleted',async()=>{await flushDraftSave();meta.deleted=true;await docStore.updateMeta(meta);if(currentDoc.id===meta.id){await switchDocument({id:'scratch',type:'draft',title:'Your text',parent:null,order:0},false)}await back()}]],'Your writing can be recovered from Recently Deleted.')]]
+ if(meta.type==='chapter'){actions.push(['Move chapter earlier',()=>reorder(meta,-1)],['Move chapter later',()=>reorder(meta,1)])}
+ actions.push(['Back',back],['Return',closeSettings])
+ view(meta.title,actions,(meta.words||0)+' words · Saved locally')
+}
+async function reorder(meta,direction){
+ const siblings=(await docStore.list()).filter(d=>d.parent===meta.parent&&!d.deleted).sort((a,b)=>a.order-b.order),i=siblings.findIndex(d=>d.id===meta.id),other=siblings[i+direction]
+ if(other){const previous=meta.order;meta.order=other.order;other.order=previous;await docStore.transact(['meta'],'readwrite',tx=>{tx.objectStore('meta').put(meta);tx.objectStore('meta').put(other)})}
+ openBook(await docStore.get('meta',meta.parent))
+}
+async function openHistory(meta){
+ await flushDraftSave();const c=await docStore.get('content',meta.id),versions=c?.versions||[]
+ view('Local version history',[...versions.map(v=>[new Date(v.at).toLocaleString(),()=>view('Restore this checkpoint?',[['Cancel',()=>openHistory(meta)],['Restore',async()=>{await docStore.save(meta,v.text,new WordLedger({frontier:v.text.length}),false);await switchDocument(meta)}]],'Current content will be replaced; a bounded checkpoint may be retained.')]),['Back',()=>openDocumentActions(meta)]],versions.length?'Up to five bounded checkpoints.':'No older local checkpoints yet.')
+}
+async function openDeleted(type){
+ const list=(await docStore.list()).filter(d=>d.type===type&&d.deleted)
+ view('Recently deleted',[...list.map(d=>[d.title,()=>view('Recover item?',[['Restore',async()=>{d.deleted=false;await docStore.updateMeta(d);openDeleted(type)}],['Permanently delete',()=>view('Permanently delete?', [['Cancel',()=>openDeleted(type)],['Confirm permanent deletion',async()=>{await docStore.transact(['meta','content'],'readwrite',tx=>{tx.objectStore('meta').delete(d.id);tx.objectStore('content').delete(d.id)});openDeleted(type)}]],'This cannot be undone.')],['Back',()=>openDeleted(type)]])]),['Back',()=>openLibrary(type)]])
+}
+function safeName(title){return title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)||'ScanType'}
+async function exportItem(meta,format){await flushDraftSave();const text=(await docStore.get('content',meta.id))?.text||'';exportWriting(meta.title,text,format)}
+async function exportBook(book,chapters,format){await flushDraftSave();const pieces=[];for(const chapter of chapters){pieces.push(chapter.title+'\n'+((await docStore.get('content',chapter.id))?.text||''))}exportWriting(book.title,pieces.join('\n\n'),format)}
+async function exportWriting(title,text,format){
+ if(format==='pdf'){
+  if(!window.scanTypeDesktop?.exportPdf)return view('PDF export',[['Return',closeSettings]],'Local PDF export is available in the Windows development application. Standalone HTML currently supports TXT and DOCX.')
+  try{const receipt=await window.scanTypeDesktop.exportPdf(title,text);get('notice').textContent='PDF saved locally: '+receipt.name}catch(e){get('notice').textContent='PDF export failed: '+e.message}return
+ }
+ if(format==='docx')downloadLocal(safeName(title)+'.docx',makeDocx(title,text),'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+ else downloadLocal(safeName(title)+'.txt',text,'text/plain;charset=utf-8')
+}
+// Minimal standards-based DOCX, ZIP store (uncompressed), UTF-8 XML.
+// No external libraries, remote converters, or platform fonts required.
+function makeDocx(title,text){
+ const esc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+ const paragraphs=[title,...text.split(/\r?\n/)].map(line=>'<w:p><w:r><w:t xml:space="preserve">'+esc(line)+'</w:t></w:r></w:p>').join('')
+ const files={'[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+ '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+ 'word/document.xml':'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'<w:sectPr/></w:body></w:document>'}
+ const enc=new TextEncoder(), chunks=[],central=[];let offset=0,cs=0
+ const header=(size)=>new Uint8Array(size), set16=(b,o,v)=>new DataView(b.buffer).setUint16(o,v,true), set32=(b,o,v)=>new DataView(b.buffer).setUint32(o,v,true)
+ for(const [name,value] of Object.entries(files)){
+  const n=enc.encode(name),data=enc.encode(value),crc=crc32(data),h=header(30),c=header(46)
+  set32(h,0,0x04034b50);set16(h,4,20);set16(h,6,0x800);set32(h,14,crc);set32(h,18,data.length);set32(h,22,data.length);set16(h,26,n.length)
+  set32(c,0,0x02014b50);set16(c,4,20);set16(c,6,20);set16(c,8,0x800);set32(c,16,crc);set32(c,20,data.length);set32(c,24,data.length);set16(c,28,n.length);set32(c,42,offset)
+  chunks.push(h,n,data);central.push(c,n);offset+=h.length+n.length+data.length;cs+=c.length+n.length
+ }
+ const end=header(22);set32(end,0,0x06054b50);set16(end,8,Object.keys(files).length);set16(end,10,Object.keys(files).length);set32(end,12,cs);set32(end,16,offset)
+ return new Blob([...chunks,...central,end])
+}
+function openBackup(){view('Local project backups',[['Export all documents',async()=>{await flushDraftSave();const list=await docStore.list(),records=[];for(const meta of list){const content=await docStore.get('content',meta.id);if(content)records.push({meta,content})}downloadLocal('ScanType-project.json',JSON.stringify({format:'scantype-project',version:1,records}),'application/json')}],
+ ['Import backup file',()=>importLocal('json',previewBackup)],['Paste backup JSON',async()=>{try{previewBackup(await (window.scanTypeDesktop?window.scanTypeDesktop.readClipboard():navigator.clipboard.readText()))}catch{startTextPrompt('Enter backup JSON','',previewBackup)}}],['Back',openHome]],'Project files contain your private writing. Transfer them separately from your ScanType ID.')}
+function previewBackup(json){
+ try{
+  const parsed=JSON.parse(json);if(parsed.format!=='scantype-project'||parsed.version!==1||!Array.isArray(parsed.records)||parsed.records.length>10000)throw Error('Invalid backup')
+  const ids=new Map(),records=[]
+  for(const r of parsed.records){
+   if(typeof r?.meta?.id!=='string'||ids.has(r.meta.id)||!['draft','note','document','book','chapter'].includes(r.meta.type)||typeof r.meta.title!=='string'||r.meta.title.length>160||typeof r.content?.text!=='string'||r.content.text.length>DOC_LIMIT)throw Error('Invalid document')
+   ids.set(r.meta.id,randomID())
+  }
+  for(const r of parsed.records){const m=r.meta,id=ids.get(m.id);if(m.type==='chapter'&&!ids.has(m.parent))throw Error('Missing book parent')
+   records.push({meta:{id,type:m.type==='draft'?'document':m.type,title:m.title,parent:ids.get(m.parent)||null,order:Number.isSafeInteger(m.order)?m.order:0,updated:Date.now(),deleted:!!m.deleted,words:segmentWords(r.content.text).length},content:{id,text:r.content.text,ledger:{frontier:r.content.text.length,pendingLength:0},versions:[]}})
+  }
+  view('Import project backup?',[['Cancel',openBackup],['Import as separate copies',async()=>{await docStore.replaceAll(records);openBackup()}]],records.length+' items. Existing documents will not be overwritten; imported words do not increase lifetime statistics.')
+ }catch(e){view('Invalid project backup',[['Return',openBackup]],e.message)}
+}
+function moveCursor(kind,select=false){
+ const a=box.selectionStart,b=box.selectionEnd,origin=kind.startsWith('left')?a:b
+ let dest=origin
+ if(kind==='left')dest=Math.max(0,origin-(Array.from(box.value.slice(0,origin)).at(-1)?.length||0))
+ if(kind==='right')dest=Math.min(box.value.length,origin+(Array.from(box.value.slice(origin))[0]?.length||0))
+ if(kind==='leftWord'){const match=box.value.slice(0,origin).match(/\S+\s*$/);dest=match?origin-match[0].length:0}
+ if(kind==='rightWord'){const match=box.value.slice(origin).match(/^\s*\S+/);dest=match?origin+match[0].length:box.value.length}
+ if(kind==='lineStart')dest=box.value.lastIndexOf('\n',origin-1)+1
+ if(kind==='lineEnd'){const p=box.value.indexOf('\n',origin);dest=p<0?box.value.length:p}
+ if(kind==='start')dest=0;if(kind==='end')dest=box.value.length
+ if(select)box.setSelectionRange(Math.min(a,dest),Math.max(b,dest));else box.setSelectionRange(dest,dest)
+ closeSettings()
+}
+function openEditing(){const actions=[];for(const [k,label] of [['left','Previous character'],['right','Next character'],['leftWord','Previous word'],['rightWord','Next word'],['lineStart','Start of line'],['lineEnd','End of line'],['start','Start of document'],['end','End of document']])actions.push([label,()=>moveCursor(k)],[label+' (select to)',()=>moveCursor(k,true)])
+ actions.push(['Select all',()=>{box.select();closeSettings()}],['Delete selection',()=>{const a=box.selectionStart,b=box.selectionEnd;if(a!==b){remember();currentLedger.edit(box.value,a,b,'',false);box.setRangeText('',a,b,'end');queueDraftSave()}closeSettings()}],
+ ['Paste local clipboard',async()=>{try{const v=await (window.scanTypeDesktop?window.scanTypeDesktop.readClipboard():navigator.clipboard.readText());remember();currentLedger.edit(box.value,box.selectionStart,box.selectionEnd,v,false);box.setRangeText(v,box.selectionStart,box.selectionEnd,'end');queueDraftSave();closeSettings()}catch{get('notice').textContent='Clipboard permission denied.'}}],
+ ['Find text',()=>startTextPrompt('Find text','',q=>{const at=box.value.indexOf(q,box.selectionEnd);const i=at<0?box.value.indexOf(q):at;if(i>=0)box.setSelectionRange(i,i+q.length);closeSettings()})],
+ ['Replace selected text',()=>startTextPrompt('Replacement text','',v=>{remember();const a=box.selectionStart,b=box.selectionEnd;currentLedger.edit(box.value,a,b,v,false);box.setRangeText(v,a,b,'end');queueDraftSave();closeSettings()})],
+ ['Back',openSmart],['Return',closeSettings]);view('Edit text',actions)}
+let focusMode=false
+function toggleFocus(){focusMode=!focusMode;document.body.dataset.focus=String(focusMode);closeSettings()}
+function readLocal(){const voices=window.speechSynthesis?.getVoices()?.filter(v=>v.localService===true)||[];if(!voices.length)return view('Read Aloud',[['Back',openSmart]],'No verified local speech voice is available.')
+ view('Read Aloud',[...voices.slice(0,12).map(v=>[v.name,()=>{const utterance=new SpeechSynthesisUtterance(box.value);utterance.voice=v;speechSynthesis.cancel();speechSynthesis.speak(utterance);get('notice').textContent='Reading using local voice.'}]),['Stop reading',()=>speechSynthesis.cancel()],['Back',openSmart]])}
+
+let guided=false,guidedAdvanced=false,previousWriting='',guidedAt=0
+const trainingText='every word matters. take your time and write with confidence. your ideas deserve to be heard. practice at a comfortable speed. '
+function view(title,actions,detail=''){
+ resetGesture()
+ settings.dataset.panel=title.includes('MILESTONE')?'milestone':title.includes('Your Writing Journey')?'progress':title.includes('ScanType Home')?'home':'standard'
+ category='custom'
+ if(!settings.open){captureCursor();settings.showModal()}
+ get('heading').textContent=title;get('notice').textContent=detail
+ options.replaceChildren()
+ for(const [label,fn] of actions)menuButton(label,fn)
+ optionIndex=0;updateHint();invalidatePrecision();scan()
+}
+function openHelp(){view('One switch. No limits.',[['Start optional guided practice',()=>openTrainingMenu(false)],['Back',openSmart],['Continue writing',closeSettings]],'Hold Enter until the sweep moves. Release when you reach a letter. Nothing is typed yet. Tap Enter to confirm. A Safety Zone never types. A Reverse button changes direction only when confirmed. Hold again to continue. Menu is the final keyboard item. You can rest for as long as you need.')}
+function openHome(){view('ScanType Home — Your space. Your words.',[
+ ['Continue writing',closeSettings],['My Notes',()=>openLibrary('note')],['My Books',()=>openLibrary('book')],['My Documents',()=>openLibrary('document')],['My Progress',openProgress],['Achievements',openAchievements],['ScanType ID',openIdentity],['Settings',()=>showMenu()],['Return',closeSettings]])}
+function openTrainingMenu(advanced){
+ const t=profile.training
+ const actions=[]
+ if(advanced&&t.status!=='completed')return view('Advanced Training',[['Standard training',()=>openTrainingMenu(false)],['Back',()=>showMenu()]],'Complete standard training at your comfortable speed first.')
+ const status=advanced?t.advanced:t.status
+ actions.push([status==='completed'?'Restart training':'Start or resume guided practice',()=>{
+  if(status==='completed'){if(advanced){t.advanced='paused';t.advancedIntervals=0}else{t.status='paused';t.advanced='paused';t.start=t.velocity;t.target=Math.min(10,t.velocity*1.5);t.correct=0;t.attempts=0;t.streak=0}}
+  startGuided(advanced)
+ }],['Pause training',()=>{if(advanced)t.advanced='paused';else t.status='paused';endGuided();saveProfile(true);closeSettings()}],
+ ['Finish at my comfortable speed',()=>finishTraining(advanced,false)],['Increase speed +5%',()=>manualSpeed(1.05,advanced)],['Decrease speed −5%',()=>manualSpeed(.95,advanced)],
+ ['Restore previous comfortable speed',()=>{const old=t.velocity;t.velocity=t.previous;t.previous=old;saveProfile(true);applyPrefs();invalidatePrecision();openTrainingMenu(advanced)}],
+ ['Set assessment interval',()=>view('Characters per interval',[...[[25,50,100,150].map(n=>[String(n),()=>{t.interval=n;t.correct=0;t.attempts=0;saveProfile(true);openTrainingMenu(advanced)}])].flat(),['Back',()=>openTrainingMenu(advanced)]])],
+ ['Set personal target',()=>view('Personal target',[...[[1.25,1.5,2].map(n=>[Math.round((n-1)*100)+'% improvement',()=>{t.target=Math.min(10,t.start*n);saveProfile(true);openTrainingMenu(advanced)}])].flat(),['Back',()=>openTrainingMenu(advanced)]])],
+ [t.notifications?'Disable training suggestions':'Enable training suggestions',()=>{t.notifications=!t.notifications;saveProfile(true);openTrainingMenu(advanced)}],['Back',()=>showMenu()])
+ if(guided)actions.unshift(['End practice and return to writing',()=>{endGuided();closeSettings()}])
+ view(advanced?'Advanced Training':'Adaptive Training',actions,'Status: '+status+' · Current: '+t.velocity.toFixed(2)+'x · Target: '+t.target.toFixed(2)+'x\nHold Enter to move, release to stop, then tap to confirm. Practice is optional.')
+}
+function manualSpeed(factor,advanced){let t=profile.training;t.previous=t.velocity;t.velocity=Math.round(Math.min(10,Math.max(.1,t.velocity*factor))*10000)/10000;applyPrefs();saveProfile(true);invalidatePrecision();openTrainingMenu(advanced)}
+async function startGuided(advanced){
+ try{await flushDraftSave()}catch(e){get("notice").textContent="Save failed; keep writing or export before starting practice.";return}
+ const t=profile.training
+ if(!guided)previousWriting=box.value
+ guided=true;guidedAdvanced=advanced
+ if(advanced)t.advanced='active';else t.status='active'
+ guidedAt=t.cursor%trainingText.length
+ box.value='';box.readOnly=true;box.placeholder='Practice — target: '+trainingText.slice(guidedAt)
+ get('writing').previousElementSibling?.setAttribute('aria-label','Training')
+ saveProfile(true);closeSettings();showGuidedTarget()
+}
+function showGuidedTarget(){get('trainingTarget').hidden=false;get('trainingTarget').textContent='Practice: '+trainingText[guidedAt].replace(' ','␣')+'  ·  '+trainingText.slice(guidedAt,guidedAt+42)}
+function endGuided(){
+ if(!guided)return
+ guided=false;box.readOnly=false;box.value=previousWriting;box.placeholder='Your words will appear here…';box.setSelectionRange(box.value.length,box.value.length);get('trainingTarget').hidden=true
+ saveProfile(true)
+}
+function finishTraining(advanced,earned){
+ const t=profile.training
+ if(advanced){t.advanced='completed';unlock(profile,'advanced-first')}
+ else{t.status='completed';t.advanced='paused';unlock(profile,earned?'training-flash':'training-comfort')}
+ endGuided();saveProfile(true)
+ const gain=Math.round((t.velocity/t.start-1)*100)
+ view(earned?'MILESTONE UNLOCKED — You’re typing like Flash!':'Training completed — your comfortable speed', [['Continue writing',closeSettings]],
+  'Starting speed: '+t.start.toFixed(2)+'x\nCurrent speed: '+t.velocity.toFixed(2)+'x\nImprovement: '+gain+'%\nTraining is now paused. Standard suggestions will not continue. Advanced Training is optional in Settings.')
+}
+function trainingCharacter(value){
+ if(!value)return
+ const t=profile.training, correct=value===trainingText[guidedAt]
+ if(correct){box.value=(box.value+value).slice(-300);guidedAt=(guidedAt+1)%trainingText.length}
+ const report=trainAttempt(t,correct,guidedAdvanced);t.cursor%=trainingText.length;showGuidedTarget()
+ if(!correct)get('trainingTarget').textContent+=' — try again'
+ saveProfile()
+ if(!report)return
+ unlock(profile,'training-first')
+ const a=guidedAdvanced
+ if(a)unlock(profile,'advanced-first')
+ saveProfile(true)
+ if(report.recommend==='finish'){finishTraining(a,true);return}
+ if(!report.recommend){get('trainingTarget').textContent+=' · '+Math.round(report.accuracy*100)+'% accuracy';return}
+ const newSpeed=Math.round(Math.max(.1,Math.min(10,t.velocity*report.multiplier))*10000)/10000
+ view('ADAPTIVE TRAINING MILESTONE',[ [report.recommend==='increase'?'Increase speed':'Reduce speed',()=>{t.previous=t.velocity;t.velocity=newSpeed;t.accepted++;t.streak=0;applyPrefs();saveProfile(true);closeSettings()}],['Keep current speed',()=>{t.cooldown=3;t.streak=0;saveProfile(true);closeSettings()}]],
+ 'Guided accuracy: '+Math.round(report.accuracy*100)+'%\nCurrent speed: '+t.velocity.toFixed(2)+'x\nRecommended speed: '+newSpeed.toFixed(2)+'x')
+}
+function openProgress(){
+ const t=profile.training,st=profile.stats,next=milestones.find(([n])=>n>st.words)
+ const days=Object.entries(st.days).sort().slice(-7).map(([day,n])=>day+': '+n+' words').join('\n')
+ view('Your Writing Journey',[['Achievements',openAchievements],['Adaptive Training',()=>openTrainingMenu(false)],['ScanType ID',openIdentity],['Back',openHome],['Return',closeSettings]],
+ 'Lifetime words: '+st.words.toLocaleString()+'\nCharacters: '+st.characters.toLocaleString()+'\nActive writing: '+Math.round(st.activeMs/60000)+' min\nPersonal best: '+st.bestWpm.toFixed(2)+' WPM\nCurrent sweep: '+t.velocity.toFixed(2)+'x · '+t.status+'\nAchievements: '+profile.achievements.length+'\n'+(next?'Next: '+next[1]+' · '+st.words+'/'+next[0]:'All word milestones reached')+'\n'+days)
+}
+function openAchievements(){view('Achievements',[['My Progress',openProgress],['Back',openHome],['Return',closeSettings]],profile.achievements.map(id=>achievementNames[id]||milestones.find(([n])=>id==='words-'+n)?.[1]).join('\n')||'Your writing journey starts here. Every word matters.')}
+function showQueuedNotice(){
+ if(!notices.length||settings.open||guided||pInput.state!=='STATIONARY')return
+ const items=notices.splice(0),last=items.at(-1)
+ const comparison=last.n>=100000?'A substantial long-form work.':last.n>=50000?'A novel-length amount of writing.':last.n>=5000?'Enough words for a short story.':last.n>=500?'Enough words for a short essay.':'Every word matters.'
+ saveProfile(true)
+ view('MILESTONE UNLOCKED — '+last.label,[['Continue writing',closeSettings]],profile.stats.words.toLocaleString()+' lifetime words written.\n'+comparison+'\n'+items.map(x=>x.label).join(' · '))
+}
+function openStatsSettings(){const st=profile.stats;view('Personal progress settings',[
+ [st.enabled?'Pause statistics collection':'Resume statistics collection',()=>{st.enabled=!st.enabled;saveProfile(true);openStatsSettings()}],
+ [st.popups?'Disable achievement pop-ups':'Enable achievement pop-ups',()=>{st.popups=!st.popups;saveProfile(true);openStatsSettings()}],
+ ['Reset lifetime statistics',()=>view('Reset statistics?',[['Keep my progress',openStatsSettings],['Confirm reset',()=>{profile.stats=statsDefaults();profile.achievements=profile.achievements.filter(id=>!id.startsWith('words-'));notices=[];saveProfile(true);openStatsSettings()}]],'This clears lifetime writing statistics and word milestones, not your documents or training.')],
+ ['Back',()=>showMenu()]])}
+function openIdentity(){
+ const persisted=saveProfile(true)
+ const code=encodeID(profile)
+ view('My ScanType ID — Private. Local. Portable.',[
+ ['Copy my ScanType ID',()=>copyLocal(code,openIdentity)],['Export ID file',()=>downloadLocal('ScanType-ID.txt',code,'text/plain')],['Import from clipboard',()=>importFromClipboard()],['Enter ID manually',()=>startTextPrompt('Enter ScanType ID','',previewImport)],['Import local ID file',()=>importLocal('text',previewImport)],['Back',openHome],['Return',closeSettings]],
+ profile.stats.words+' lifetime words · '+profile.training.velocity.toFixed(2)+'x · '+profile.training.status+'\n'+code+'\nThis is reversible encoding, not encryption. It contains progress and settings, never your documents. Keep your latest code.'+(persisted?'':'\nWarning: current profile could not be saved; this code contains in-memory progress.'))
+}
+function copyLocal(text,done){if(window.scanTypeDesktop){window.scanTypeDesktop.writeClipboard(text).then(ok=>{if(ok){done?.();get('notice').textContent+='\nCopied.'}else get('notice').textContent='Clipboard failed.'});return}const tmp=document.createElement('textarea');tmp.value=text;settings.append(tmp);tmp.select();let ok=false;try{ok=document.execCommand('copy')}catch{};tmp.remove();if(ok){done?.();get('notice').textContent+='\\nCopied.'}else navigator.clipboard?.writeText(text).then(()=>{done?.()}).catch(()=>get('notice').textContent='Clipboard access failed.')}
+function importFromClipboard(){if(window.scanTypeDesktop){window.scanTypeDesktop.readClipboard().then(previewImport).catch(()=>startTextPrompt('Enter ScanType ID','',previewImport));return}if(!navigator.clipboard?.readText)return startTextPrompt('Enter ScanType ID','',previewImport);navigator.clipboard.readText().then(previewImport).catch(()=>startTextPrompt('Enter ScanType ID','',previewImport))}
+function previewImport(code){
+ try{
+  const incoming=decodeID(code)
+  view('Restore portable profile?', [['Cancel',openIdentity],['Replace local profile',async()=>{
+   try{const backup=structuredClone(profile);const next={...incoming,prefs:{...prefs,...incoming.prefs}},rev=Math.max(Date.now(),profileRevision+1);await flushProfileMirror();if(docReady)await docStore.transact(['workspace'],'readwrite',tx=>{const store=tx.objectStore('workspace');store.put({id:'profile-backup',value:backup});store.put({id:'profile',value:{...next,savedRevision:rev}})});try{localStorage.setItem('scanTypeProfileBackupV2',JSON.stringify(backup));localStorage.setItem('scanTypeProfileV2',JSON.stringify({...next,savedRevision:rev}))}catch(error){if(!docReady)throw error}profile=next;profileRevision=rev;blockProfileSave=false;Object.assign(prefs,next.prefs);applyPrefs();build();invalidatePrecision();notices=[];openIdentity()}catch{get('notice').textContent='Import failed; previous profile retained.'}
+  }]],'Current: '+profile.stats.words+' words, '+profile.training.velocity.toFixed(2)+'x\nImported: '+incoming.stats.words+' words, '+incoming.training.velocity.toFixed(2)+'x\nThis replaces progress, not documents. A local backup is saved first.')
+ }catch(e){view('Invalid ScanType ID',[['Try again',openIdentity]],String(e.message))}
+}
+function downloadLocal(name,text,type){if(window.scanTypeDesktop?.exportFile){get('notice').textContent='Saving export locally…';return new Blob([text],{type}).arrayBuffer().then(bytes=>window.scanTypeDesktop.exportFile(name,bytes)).then(result=>{get('notice').textContent='Export saved: '+result.name;return result}).catch(e=>{get('notice').textContent='Export failed: '+e.message;throw e})}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);get('notice').textContent+='\\nExport requested.'}
+if(window.scanTypeDesktop?.onDownload)window.scanTypeDesktop.onDownload(result=>{
+ get('notice').textContent+=(result.ok?'\nExport saved: '+result.name:'\nExport failed: '+result.name)
+})
+function importLocal(kind,fn){const input=document.createElement('input');input.type='file';input.accept=kind==='text'?'.txt,.json':'application/json';input.onchange=async()=>{const file=input.files[0];if(file&&file.size<52428800)fn(await file.text());else get('notice').textContent='File too large or unavailable.'};input.click()}
+
+function openSmart(){
+ if(textPrompt)return view(textPrompt.title,[['Confirm',()=>endTextPrompt(true)],['Cancel',()=>endTextPrompt(false)],['Continue editing',closeSettings]])
+ resetGesture()
+ category='smart'
+ settings.dataset.panel='standard'
+ if(!settings.open){captureCursor();settings.showModal()}
+ get('heading').textContent='Smart Menu'
+ get('notice').textContent=''
+ options.replaceChildren()
+ const leave=()=>closeSettings()
+ const action=fn=>()=>{fn();leave()}
+ menuButton('Return to keyboard',leave,'wide')
+ menuButton('Undo',action(()=>get('undo').click()))
+ menuButton('Redo',action(()=>{const v=redoStack.pop();if(v){historyStack.push([box.value,box.selectionStart,box.selectionEnd]);box.value=v[0];box.setSelectionRange(v[1],v[2])}}))
+ menuButton('Copy',action(()=>get('copy').click()))
+ menuButton('Edit text',openEditing)
+ menuButton('Read Aloud',readLocal)
+ menuButton('Focus Mode',toggleFocus)
+ menuButton('Save now',async()=>{try{await flushDraftSave();closeSettings()}catch{get('notice').textContent='Save failed. Keep ScanType open and export your work.'}})
+ menuButton('Export TXT',()=>exportWriting(currentDoc.title,box.value,'txt'))
+ menuButton('Export DOCX',()=>exportWriting(currentDoc.title,box.value,'docx'))
+ menuButton('Export PDF',()=>exportWriting(currentDoc.title,box.value,'pdf'))
+ menuButton('Pause',()=>{leave();paused=true;updatePause()})
+ menuButton('ScanType Home',openHome)
+ menuButton('My Progress',openProgress)
+ menuButton('Achievements',openAchievements)
+ menuButton('ScanType ID',openIdentity)
+ menuButton('Settings',()=>showMenu())
+ menuButton('How to use',openHelp)
+ optionIndex=0
+ updateHint()
+ invalidatePrecision();scan()
+}
+
 function resetGesture(){
  clearTimeout(holdTimer)
+ pInput.cancel()
  press=null
 }
 function interrupt(){
@@ -600,7 +1425,17 @@ function interrupt(){
 window.addEventListener('blur',interrupt)
 document.addEventListener('visibilitychange',interrupt)
 document.addEventListener('keydown',event=>{
- if(event.isComposing)return
+ if(event.isComposing||writerLoading)return
+ if(prefs.mode==='precision'){
+  if(event.key!=='Enter')return
+  event.preventDefault()
+  if(event.repeat||document.hidden||!document.hasFocus())return
+  if(!pInput.down(timeOf(event)))return
+  enableAudio()
+  pInput.threshold=prefs.threshold
+  if(!paused)holdTimer=setTimeout(()=>{pInput.tick(performance.now());refreshPrecision()},prefs.threshold)
+  return
+ }
  if(event.key==='Backspace'){
   event.preventDefault()
   if(event.repeat||press)return
@@ -629,6 +1464,14 @@ document.addEventListener('keydown',event=>{
  },holdMs)
 })
 document.addEventListener('keyup',event=>{
+ if(prefs.mode==='precision'){
+  if(event.key!=='Enter')return
+  event.preventDefault()
+  clearTimeout(holdTimer)
+  if(document.hidden||!document.hasFocus()){pInput.cancel();return}
+  if(paused&&pInput.state!=='STATIONARY'){pInput.cancel();paused=false;updatePause();return}
+  pInput.up(timeOf(event));refreshPrecision();return
+ }
  if(event.key!=='Enter'||!press)return
  event.preventDefault()
  clearTimeout(holdTimer)
@@ -648,5 +1491,22 @@ document.addEventListener('keyup',event=>{
 })
 build()
 updatePause()
+initWriter()
+if(window.scanTypeDesktop?.onClose)window.scanTypeDesktop.onClose(async()=>{
+ try{
+  if(textPrompt)endTextPrompt(false)
+  if(guided)endGuided()
+  if(!docReady&&box.value)throw Error('Writing storage unavailable')
+  await flushDraftSave()
+  if(profileDirty&&!saveProfile(true))throw Error('Profile save failed')
+  await flushProfileMirror()
+  await window.scanTypeDesktop.closeReady(true)
+ }catch(e){await window.scanTypeDesktop.closeReady(false);view('Your work was not saved',[['Keep writing',closeSettings],['Export TXT',()=>exportWriting(currentDoc.title,box.value,'txt')]],e.message)}
+})
+if(typeof ResizeObserver==='function'){
+ const observer=new ResizeObserver(()=>{if(prefs.mode==='precision'){resetGesture();invalidatePrecision()}})
+ observer.observe(board);observer.observe(options)
+}
+if(typeof window.addEventListener==='function')window.addEventListener('focus',()=>{if(prefs.mode==='precision')refreshPrecision()})
 </script>
 </html>

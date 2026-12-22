@@ -11,7 +11,11 @@
     "prestart": "node verify-electron.cjs",
     "prebuild": "node verify-electron.cjs",
     "start": "electron .",
-    "build": "electron-builder --win portable --x64 --publish never && node checksum.cjs"
+    "build": "electron-builder --win portable --x64 --publish never && node checksum.cjs",
+    "test": "node test-page.cjs --mock && node test-next.cjs --unit && node test-progress.cjs",
+    "test:browser": "node test-next.cjs",
+    "test:electron": "node test-electron.cjs",
+    "seal": "node seal-csp.cjs"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -21,6 +25,7 @@
     "appId": "org.scantype.desktop",
     "files": [
       "main.cjs",
+      "preload.cjs",
       "ScanType.html",
       "ScanType.ico",
       "LICENSE"

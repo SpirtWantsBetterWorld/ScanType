@@ -1,4 +1,6 @@
-﻿# ScanType security review
+# Next Generation development update (2026-12-23)
+Installed and ran pinned Electron 45.7.0 successfully. Chromium and Electron tests exercised offline use; no HTTP(S) renderer requests seen. Added hash-pinned inline script CSP, sandboxed preload with narrowly validated local clipboard, exports and safe-close IPC, local PDF generation in a JavaScript-disabled isolated window. No external AI, telemetry or hidden account system. Fresh full npm audit reported 9 findings (5 high, 4 moderate) involving dev/build package paths (tar, minimatch, plist). Production-only audit reported zero, not proof of runtime safety. Withhold stable release pending dependency remediation, current embedded runtime review, and complete usability validation. See NEXT_GENERATION.md.
+# ScanType security review
 
 Windows x64 portable, 1.0.0, 2026-12-16
 

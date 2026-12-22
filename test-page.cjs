@@ -1,4 +1,5 @@
 const fs = require('node:fs')
+const crypto = require('node:crypto')
 const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {spawnSync} = require('node:child_process')
@@ -70,17 +71,20 @@ if(process.argv.includes('--mock')){
   class KeyboardEvent {
     constructor(type,{key}){Object.assign(this,{type,key,preventDefault:noop})}
   }
-  const localStorage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
+  const localStorage={scanTypePrefs:'{"mode":"discrete"}',getItem(k){return this[k]},setItem(k,v){this[k]=v}}
   const script=fs.readFileSync('ScanType.html','utf8').split('<script>')[1].split('</script>')[0]
   require('node:vm').runInNewContext(script+';('+checkPage+')()',{
-    document,KeyboardEvent,localStorage,window:{addEventListener:noop},setTimeout:noop,clearTimeout:noop})
+    document,KeyboardEvent,localStorage,performance,window:{addEventListener:noop},setTimeout:noop,clearTimeout:noop})
   console.log(document.title)
   process.exit(document.title==='PASS'?0:1)
 }
 const dir = fs.mkdtempSync(path.resolve('.test-'))
 try {
   const file=path.join(dir,'test.html')
-  fs.writeFileSync(file,fs.readFileSync('ScanType.html','utf8').replace('</script>',()=>';('+checkPage+')()</script>'))
+  let page=fs.readFileSync('ScanType.html','utf8').replace('<script>', '<script>localStorage.setItem("scanTypePrefs",JSON.stringify({mode:"discrete"}));').replace('</script>',()=>';('+checkPage+')()</script>')
+  const hash=crypto.createHash('sha256').update(page.split('<script>')[1].split('</script>')[0].replace(/\r\n?/g,'\n')).digest('base64')
+  page=page.replace(/script-src '[^']+'/,'script-src \'sha256-'+hash+'\'')
+  fs.writeFileSync(file,page)
   const result=spawnSync(process.argv[2] || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     ['--headless','--disable-gpu','--in-process-gpu','--disable-background-networking','--no-first-run','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',pathToFileURL(file).href],
     {encoding:'utf8',timeout:20000,windowsHide:true})

@@ -1,3 +1,4 @@
+> **Next Generation development branch (unreleased):** See [NEXT_GENERATION.md](NEXT_GENERATION.md) for verified behavior, testing, and open release issues. [ST2 portable identity format](IDENTITY_FORMAT.md) documents offline recovery. The original stable release links below have not been updated.
 <div align="center">
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:07351f,100:238549&height=280&section=header&text=ScanType&fontSize=75&fontColor=ffffff&fontAlignY=35&desc=Accessibility%20without%20barriers.&descSize=20&descAlignY=57" width="100%" alt="ScanType — Accessibility without barriers."/>
 <p>
