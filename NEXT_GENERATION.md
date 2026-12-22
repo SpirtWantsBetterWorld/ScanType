@@ -46,3 +46,5 @@ See IDENTITY_FORMAT.md for portable format and SECURITY.md for baseline findings
 ## Eye tracking development extension
 
 See [EYE_TRACKING.md](EYE_TRACKING.md) for model provenance, actual offline inference, controlled UI tests, virtual camera permission testing, ST3 ID extension and physical webcam validation blockers. The runtime includes local MediaPipe assets; the stable branch and public release remain unchanged.
+
+Local final Windows build was assembled including the gaze assets; see EYE_TRACKING.md for the package hash and unpacked runtime tests. The outer portable stub is unsigned and remains a development artifact. The original stable application and remote main branch were not modified.

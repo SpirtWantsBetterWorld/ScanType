@@ -1,11 +1,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawn}=require('node:child_process')
-const exe=require('electron'),wait=ms=>new Promise(r=>setTimeout(r,ms))
-const folders=[fs.mkdtempSync(path.join(__dirname,'.next-electron-'))]
+const pkg=process.argv.includes('--packaged'),exe=pkg?path.resolve('dist/win-unpacked/ScanType.exe'):require('electron'),root=pkg?path.dirname(exe):__dirname,wait=ms=>new Promise(r=>setTimeout(r,ms))
+const folders=[fs.mkdtempSync(path.join(root,'.next-electron-'))]
 let proc,ws
 async function stop(){ws?.close();ws=null;if(proc){proc.kill();proc=null;await wait(1200)}}
 async function open(folder){
  const port=21000+Math.floor(Math.random()*15000)
- proc=spawn(exe,[__dirname,'--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1'],{env:{...process.env,SCANTYPE_QA_PROFILE:folder},windowsHide:true,stdio:['ignore','pipe','pipe']})
+ proc=spawn(exe,[...(pkg?[]:[__dirname]),'--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1'],{env:{...process.env,SCANTYPE_QA_PROFILE:folder},windowsHide:true,stdio:['ignore','pipe','pipe']})
  let logs='';proc.stderr.on('data',d=>logs+=d.toString())
  let tab
  for(let i=0;i<150&&!tab;i++){try{const list=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();tab=list.find(t=>t.url.endsWith('/ScanType.html'))}catch{};if(!tab)await wait(100)}
