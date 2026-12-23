@@ -9,7 +9,7 @@
 
 ### Technology should adapt to people, not the other way around.
 
-[**Download for Windows**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.exe) · [**Open the HTML edition**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.html) · [Release notes](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest)
+[**Download for Windows**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe) · [**Open the HTML edition**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.html) · [Release notes](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v2.0.0-preview.1)
 
 [Explore features](#built-around-you) · [Get started](#three-ways-to-write) · [Privacy](#your-words-belong-to-you) · [Development](#open-development)
 
@@ -24,7 +24,7 @@ ScanType is a free and open-source assistive communication and creative writing 
 The ability to write a single sentence and the freedom to write an entire book should belong to everyone. We are building ScanType to make that experience smooth, forgiving, personal, and beautiful.
 
 > [!NOTE]
-> **Latest public build: Next Generation, v2.0.0-preview.1.** Webcam eye and head control are experimental. Controlled engineering tests passed, but practical webcam accuracy and accessibility validation are ongoing. [Previous stable Windows release](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v1.0.0-windows) remains available.
+> **Verified downloadable build: Next Generation, v2.0.0-preview.1.** Webcam eye and head control are experimental. Controlled engineering tests passed, but practical webcam accuracy and accessibility validation are ongoing. [Previous stable Windows release](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v1.0.0-windows) remains available.
 
 <div align="center">
 <img src="docs/media/precision-sweep.png" width="100%" alt="Actual ScanType Next Generation keyboard in Coral Reef theme, with sample writing and its highlighted sweep cursor."/>
@@ -93,9 +93,9 @@ Real-world webcam accuracy varies with hardware, lighting, movement range and po
 
 | File | Edition |
 | :--- | :--- |
-| [**ScanType.exe**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.exe) | Portable Windows x64 application (unsigned) |
-| [**ScanType.html**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.html) | Standalone browser edition, switch input only |
-| [**ScanType.exe.sha256**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.exe.sha256) | File integrity verification |
+| [**ScanType.exe**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe) | Portable Windows x64 application (unsigned) |
+| [**ScanType.html**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.html) | Standalone browser edition, switch input only |
+| [**ScanType.exe.sha256**](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe.sha256) | File integrity verification |
 
 Browse [all releases](https://github.com/SpirtWantsBetterWorld/ScanType/releases), including the original stable edition.
 
