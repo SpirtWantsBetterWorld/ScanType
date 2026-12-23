@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UxLDagZ8MCRVz0lRy2uTfnUHnG87kufVraqWddIoMNg=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-STVNA1wntnYN8QCCoKYLj+R51gQ1fm2ibacBPRIOmQA=' scantype-assets: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; media-src blob: data:; connect-src scantype-assets:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ScanType • Accessible keyboard</title>
 <style>
 *{box-sizing:border-box}
@@ -180,6 +180,17 @@ body[data-gaze=active] .gaze-target{outline:4px solid var(--ring);outline-offset
 #gazeCalDot{position:absolute;width:76px;height:76px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #fff;background:conic-gradient(#71e5df var(--gaze-progress,0%),#4b5c70 0)}
 #gazeCalDot:before{content:'';position:absolute;inset:38%;border-radius:50%;background:white}
 
+#headSetup{position:fixed;inset:0;background:#101722;color:#f4f8ff;z-index:1000001;text-align:center;padding:4vh 5vw}
+#headSetup h2{font-size:clamp(22px,3vw,34px);margin:12px 0}
+#headSetup p{font-size:clamp(16px,2vw,21px);max-width:800px;margin:14px auto}
+#headDirection{margin:8vh auto 2vh;font-size:clamp(80px,14vw,170px);line-height:1;color:#a3e7ff}
+#headProgress{height:12px;max-width:460px;width:75%;margin:24px auto 8px;display:block;accent-color:#57d6c7}
+#headActions{position:absolute;bottom:6%;left:6%;right:6%;display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+#headActions button{font-size:clamp(16px,2vw,24px);min-width:180px;min-height:80px;border-radius:18px;background:#dbeafe;color:#152435;border:2px solid transparent;padding:12px 24px;font-weight:700}
+#headActions .gaze-target{border:3px solid #f8cf61;box-shadow:0 0 0 5px #5f5322}
+#headSetupCursor{position:fixed;z-index:1000002;transform:translate(-50%,-50%);width:34px;height:34px;border:3px solid #a5efff;border-radius:50%;background:#159bd877;pointer-events:none;box-shadow:0 0 15px #38bdf8}
+#headSetupCursor[data-ready="true"]{border-color:#6fffc4;box-shadow:0 0 13px #50d1a0}
+#headSetup .head-test{position:absolute;width:64px;height:64px;border:2px solid #53677c;border-radius:50%;transform:translate(-50%,-50%)}
 #gazePreview{position:fixed;inset:0;background:#101722;color:#f4f8ff;z-index:999999;text-align:center}
 #gazePreview h2{margin:30px 15px 10px;font-size:24px}
 #gazePreview p{margin:12px auto;max-width:750px;padding:0 16px;font-size:18px}
@@ -339,6 +350,13 @@ body[data-gaze=active] .gaze-target{outline:4px solid var(--ring);outline-offset
 <div class="check" style="left:25%;top:52%"></div><div class="check" style="left:50%;top:52%"></div><div class="check" style="left:75%;top:52%"></div>
 <div class="check" style="left:25%;top:70%"></div><div class="check" style="left:50%;top:70%"></div><div class="check" style="left:75%;top:70%"></div>
 <div id="gazePreviewDot" hidden></div><footer><button id="gazePreviewAlign">Correct position (3 points)</button><button id="gazePreviewRetry">Full recalibration</button><button id="gazePreviewDirect" hidden>Use direct gaze</button><button id="gazePreviewSwitch" hidden>Use Gaze + Switch</button><button id="gazePreviewExit">End preview (Enter)</button></footer></div>
+<div id="headSetup" role="dialog" aria-label="Head controller setup" hidden>
+<h2 id="headTitle">Head controller</h2><p id="headInstructions" role="status"></p>
+<div id="headDirection" aria-hidden="true">●</div><progress id="headProgress" max="1" value="0"></progress><p id="headFeedback"></p>
+<div id="headTestTargets" hidden><i class="head-test" style="left:22%;top:38%"></i><i class="head-test" style="left:50%;top:38%"></i><i class="head-test" style="left:78%;top:38%"></i><i class="head-test" style="left:22%;top:66%"></i><i class="head-test" style="left:50%;top:66%"></i><i class="head-test" style="left:78%;top:66%"></i></div>
+<div id="headSetupCursor" hidden></div>
+<div id="headActions"><button id="headBegin" hidden>Start writing</button><button id="headRecenter" hidden>Recalibrate</button><button id="headExit">Exit to keyboard</button></div>
+</div>
 <div id="gazeCalibration" role="dialog" aria-label="Gaze calibration" hidden><p id="gazeCalText" role="status"></p><div id="gazeCalDot"></div><small>Blink normally. Tracking pauses without losing your progress. Look away for 12 seconds to turn the camera off. Enter cancels.</small></div>
 <dialog id="settings" aria-labelledby="heading" aria-describedby="hint">
 <h2 id="heading" tabindex="-1" autofocus>Settings</h2>
@@ -1750,6 +1768,51 @@ function calibrationLayout(bounds,w,h,count){
 // A robust, time-based screen-space filter: median-of-three rejects
 // isolated landmark spikes; small fixation noise uses a low cutoff while
 // coherent saccades use a much faster cutoff. Never invent gaze positions.
+// Rate-controlled head pointer: tiny rotations control velocity, not eye
+// position. Returning to neutral stops the cursor exactly. Calibration
+// learns each person's comfortable movement and camera orientation.
+const headAxes=[1,2,3,4,5,6],headScales=[.065,.065,.035,.035,.14,.14]
+function headDelta(f,neutral){return headAxes.map((k,i)=>(f[k]-neutral[k])/headScales[i])}
+function fitHeadController(neutral,right,down){
+ if(![neutral,right,down].every(f=>Array.isArray(f)&&f.length===8&&f.every(Number.isFinite)))throw Error('Invalid head samples')
+ const a=headDelta(right,neutral),b=headDelta(down,neutral)
+ const dot=(x,y)=>x.reduce((n,v,i)=>n+v*y[i],0)
+ const aa=dot(a,a),bb=dot(b,b),ab=dot(a,b)
+ if(aa<.18||bb<.18||Math.abs(ab)/Math.sqrt(aa*bb)>.9)throw Error('Distinct head directions needed')
+ const A=aa+.025,B=bb+.025,det=A*B-ab*ab
+ return {neutral:[...neutral],x:a.map((v,i)=>(B*v-ab*b[i])/det),y:b.map((v,i)=>(A*v-ab*a[i])/det)}
+}
+class HeadController{
+ constructor(model,prefs={speed:1,deadzone:.20}){this.model=model;this.prefs=prefs;this.reset()}
+ reset(x=.5,y=.5){this.x=x;this.y=y;this.last=null;this.samples=[];this.neutralSince=null;this.settled=false;this.moved=false;this.moving=false}
+ lose(){this.last=null;this.samples=[];this.neutralSince=null;this.settled=false;this.moving=false;this.moved=false}
+ update(f,now,w,h){
+  if(!f?.every(Number.isFinite)||f.length!==8){this.lose();return null}
+  const d=headDelta(f,this.model.neutral),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0)
+  const raw={x:dot(this.model.x,d),y:dot(this.model.y,d)}
+  if(!Object.values(raw).every(Number.isFinite)||Math.hypot(raw.x,raw.y)>4){this.lose();return null}
+  const dt=this.last===null||now-this.last>180?0:Math.max(0,Math.min(.075,(now-this.last)/1000));this.last=now
+  if(!dt)this.samples=[]
+  this.samples.push(raw);if(this.samples.length>3)this.samples.shift()
+  const med=k=>{const v=this.samples.map(p=>p[k]).sort((a,b)=>a-b);return v.length===2?(v[0]+v[1])/2:v[Math.floor(v.length/2)]}
+  const u={x:med('x'),y:med('y')},r=Math.hypot(u.x,u.y),rawR=Math.hypot(raw.x,raw.y)
+  const dz=this.prefs.deadzone,threshold=this.moving?dz*.72:dz
+  // Stop immediately on a neutral sample; do not coast into another key.
+  this.moving=r>threshold&&rawR>dz*.70
+  if(this.moving){
+   const strength=Math.min(1,Math.max(0,(r-threshold)/(1-threshold)))**1.45
+   const pixels=Math.min(w,h)*.88*this.prefs.speed*strength*dt
+   const oldX=this.x,oldY=this.y
+   this.x=Math.max(0,Math.min(1,this.x+u.x/Math.max(r,.001)*pixels/w));this.y=Math.max(0,Math.min(1,this.y+u.y/Math.max(r,.001)*pixels/h))
+   if(Math.hypot((this.x-oldX)*w,(this.y-oldY)*h)>.4)this.moved=true
+   this.neutralSince=null;this.settled=false
+  }else if(rawR<=dz*.82&&r<=dz){
+   if(this.neutralSince===null)this.neutralSince=now
+   this.settled=this.samples.length>=3&&now-this.neutralSince>=170
+  }else{this.neutralSince=null;this.settled=false}
+  return {x:Math.min(w-1,this.x*w),y:Math.min(h-1,this.y*h),settled:this.settled,moving:this.moving}
+ }
+}
 class GazeStabilizer{
  constructor(){this.reset()}
  reset(){this.history=[];this.value=null;this.lastTime=null;this.settled=false}
@@ -1818,11 +1881,12 @@ function createGazeWorker(){
  const worker=new Worker(url);URL.revokeObjectURL(url);return worker
 }
 const gaze={
- mode:'off',trackingKind:'eye',worker:null,stream:null,video:null,busy:false,running:false,starting:false,frame:0,lastVideo:-1,latest:null,point:null,model:null,
+ mode:'off',trackingKind:'eye',headRelative:false,headController:null,headStage:null,headPrefs:{speed:1,deadzone:.20},headDwell:new DwellSelection(),worker:null,stream:null,video:null,busy:false,running:false,starting:false,frame:0,lastVideo:-1,latest:null,point:null,model:null,
  calibration:null,previewModel:null,previewError:null,settings:null,dwell:new DwellSelection(),stabilizer:new GazeStabilizer(),paused:false,marker:null,target:null,cache:null,cacheAt:0,lastLost:0,press:null,
  count:0,elapsed:0,quality:0,
  load(){
   this.settings=profile.gaze.prefs;document.body.style.setProperty('--gaze-scale',this.settings.targetScale)
+  try{const p=JSON.parse(localStorage.getItem('scanTypeHeadControllerPrefsV1')||'null');if(p&&[.55,1,1.5,2].includes(p.speed)&&[.13,.20,.30].includes(p.deadzone))this.headPrefs=p}catch{}
   this.loadCalibration('eye');this.updateUI('Camera off')
  },
  calibrationKey(kind=this.trackingKind){return kind==='head'?'scanTypeHeadCalibrationV1':'scanTypeGazeCalibrationV1'},
@@ -1838,13 +1902,13 @@ const gaze={
   get('gazeStop').hidden=this.mode==='off'&&!this.starting
   get('gazePause').hidden=this.mode==='off'||this.starting
   get('gazePause').textContent=this.paused?'Resume tracking':'Pause tracking'
-  const visualMode=this.mode==='off'?'off':'active';document.body.dataset.gaze=visualMode;const help=visualMode==='active'?(this.trackingKind==='head'?'Move your head to aim. Pause to rest.':'Look at a target to select. Pause gaze to rest.'):'Hold Enter to move. Release to stop. Tap to confirm.';if(get('controlHelp').textContent!==help)get('controlHelp').textContent=help
+  const visualMode=this.mode==='off'?'off':'active';document.body.dataset.gaze=visualMode;const help=visualMode==='active'?(this.headRelative?'Turn head to move; return to neutral to stop.':this.trackingKind==='head'?'Move your head to aim. Pause to rest.':'Look at a target to select. Pause gaze to rest.'):'Hold Enter to move. Release to stop. Tap to confirm.';if(get('controlHelp').textContent!==help)get('controlHelp').textContent=help
  },
- async start(mode,kind='eye'){
+ async start(mode,kind='eye',headControl='relative'){
   if(!window.scanTypeDesktop?.allowGazeCamera){view('Eye tracking unavailable in standalone HTML',[['Return',closeSettings]],'Use the local Windows development application. No model is downloaded at runtime.');return}
   if(this.starting)return
-  if(kind!==this.trackingKind){this.loadCalibration(kind);this.calibration=null;this.previewModel=null;this.previewCalibration=null;get('gazeCalibration').hidden=true;get('gazePreview').hidden=true;this.dwell.reset();this.clearTarget()}
-  if(this.running){this.mode=mode;this.dwell.reset();this.updateUI('Camera on · '+mode);closeSettings();if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5);return}
+  const relative=kind==='head'&&headControl==='relative';if(kind!==this.trackingKind||relative!==this.headRelative){this.loadCalibration(kind);this.headRelative=relative;this.headStage=null;this.headController=null;get('headSetup').hidden=true;this.calibration=null;this.previewModel=null;this.previewCalibration=null;get('gazeCalibration').hidden=true;get('gazePreview').hidden=true;this.dwell.reset();this.clearTarget()}
+  if(this.running){this.mode=mode;this.dwell.reset();this.updateUI('Camera on · '+mode);closeSettings();if(this.headRelative)this.beginHeadSetup();else if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5);return}
   this.settings=profile.gaze.prefs;document.body.style.setProperty('--gaze-scale',this.settings.targetScale);this.mode=mode;this.starting=true;this.updateUI('Preparing local eye model…')
   closeSettings();resetGesture()
   try{
@@ -1863,7 +1927,7 @@ const gaze={
    this.running=true;this.starting=false;this.paused=false;this.lastVideo=-1;this.lastLost=performance.now();this.lastActivation=0;this.count=0;this.elapsed=0
    this.worker.onmessage=e=>{const m=e.data;this.busy=false;if(m.type==='error'){this.stop('Eye model error: '+m.message);return}if(m.type==='result'){this.count++;this.elapsed+=m.inferenceMs;this.accept(this.trackingKind==='head'?m.headFeature:m.feature,performance.now())}}
    this.updateUI('Camera on · '+mode)
-   if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5)
+   if(this.headRelative)this.beginHeadSetup();else if(!this.model||mode==='direct'&&this.model.switchOnly)this.calibrate(5)
    this.loop()
   }catch(error){if(!this.starting&&!this.running)return;await this.stop('Eye tracking could not start');view('Eye tracking unavailable',[['Try again',()=>openGazeSettings()],['Use Precision Sweep',closeSettings]],String(error.message))}
  },
@@ -1871,7 +1935,7 @@ const gaze={
   this.running=false;this.starting=false;cancelAnimationFrame(this.frame);this.busy=false
   this.stream?.getTracks().forEach(t=>t.stop());if(this.video){this.video.pause();this.video.srcObject=null}
   this.worker?.terminate();this.worker=null;this.video=null;this.stream=null
-  this.mode='off';this.paused=false;this.press=null;this.calibrationData=null;this.clearTarget();this.dwell.reset();this.point=null;this.calibration=null;this.previewModel=null;this.previewCalibration=null;get('gazePreview').hidden=true;get('gazeCalibration').hidden=true
+  this.mode='off';this.headStage=null;this.headController=null;this.headDwell.reset();get('headSetup').hidden=true;this.paused=false;this.press=null;this.calibrationData=null;this.clearTarget();this.dwell.reset();this.point=null;this.calibration=null;this.previewModel=null;this.previewCalibration=null;get('gazePreview').hidden=true;get('gazeCalibration').hidden=true
   await window.scanTypeDesktop?.allowGazeCamera(false).catch(()=>{})
   this.updateUI(reason);scan()
  },
@@ -1886,7 +1950,41 @@ const gaze={
   catch{this.busy=false;this.accept(null,performance.now())}
  },
  pause(){this.paused=!this.paused;const locked=this.dwell.lock;this.dwell.reset();this.dwell.lock=locked;this.cache=null;this.clearTarget();this.updateUI(this.paused?'Camera on · gaze paused':'Camera on · '+this.mode)},
+ beginHeadSetup(){
+  if(!this.running||!this.headRelative)return
+  closeSettings();this.calibration=null;this.previewModel=null;get('gazePreview').hidden=true;get('gazeCalibration').hidden=true;this.clearTarget();this.dwell.reset();this.headDwell.reset();this.headController=null;this.headStage={index:0,samples:[],capture:new CalibrationCapture()};this.point=null;this.paused=false;this.headArmed=false;get('headSetup').hidden=false;this.renderHeadStage()
+ },
+ renderHeadStage(){
+  const c=this.headStage;if(!c)return
+  const i=c.index;get('headTitle').textContent='Head controller - step '+(i+1)+' of 3';get('headInstructions').textContent=['Sit comfortably and face the screen. Keep your head still.','Turn your head slightly to YOUR right. Hold that comfortable position.','Face forward, then tilt your head slightly down. Hold comfortably.'][i];get('headDirection').textContent=['●','→','↓'][i];get('headDirection').hidden=false;get('headProgress').hidden=false;get('headProgress').value=0;get('headFeedback').textContent='Blink normally. No exact screen target needed. Enter cancels.';get('headTestTargets').hidden=true;get('headSetupCursor').hidden=true;get('headBegin').hidden=true;get('headRecenter').hidden=true
+ },
+ sampleHeadSetup(feature,now){
+  const c=this.headStage;if(!c)return
+  if(c.preview){this.headPreviewFrame(feature,now);return}
+  if(c.index>0&&feature?.features){
+   const d=headDelta(feature.features,c.samples[0]),size=Math.hypot(...d),prior=c.index===2?headDelta(c.samples[1],c.samples[0]):null
+   const similar=prior&&Math.abs(d.reduce((sum,v,i)=>sum+v*prior[i],0))/Math.max(.001,size*Math.hypot(...prior))>.90
+   if(size<.48||similar){c.capture=new CalibrationCapture();get('headFeedback').textContent=similar?'Face forward, then tilt down (not sideways).':'Move your head a little further, then hold.';get('headProgress').value=0;return}
+  }
+  const r=c.capture.add(feature,now);get('headProgress').value=r.progress
+  if(r.state==='pause'){get('headFeedback').textContent='Face not visible. Rest and face the camera again.';return}
+  if(r.state!=='complete'){get('headFeedback').textContent='Hold comfortably - progress is kept during brief tracking loss.';return}
+  c.samples[c.index]=r.features;c.capture=new CalibrationCapture()
+  if(c.index<2){c.index++;this.renderHeadStage();return}
+  try{const model=fitHeadController(...c.samples);this.headController=new HeadController(model,this.headPrefs);c.preview=true;this.headDwell.reset();get('headTitle').textContent='Head controller - practice';get('headInstructions').textContent='Turn your head slightly to move the pointer. Return to your comfortable forward position to stop. Green cursor means ready to select. Hold Enter to exit.';get('headDirection').hidden=true;get('headProgress').hidden=true;get('headFeedback').textContent='Try reaching the circles. Select Start writing when ready. No letters can be typed here. In switch mode, tap Enter to confirm a highlighted button.';get('headTestTargets').hidden=false;get('headBegin').hidden=false;get('headRecenter').hidden=false}
+  catch{c.index=1;c.samples=c.samples.slice(0,1);this.renderHeadStage();get('headFeedback').textContent='Those directions were too similar. Try again with small, distinct right and down movements.'}
+ },
+ headPreviewFrame(feature,now){
+  const cursor=get('headSetupCursor');if(!feature||feature.quality<.55||document.hidden||!document.hasFocus()){this.headController.lose();this.headDwell.update(null,null,false,now,900,this.mode);cursor.hidden=true;return}
+  const p=this.headController.update(feature.features,now,innerWidth,innerHeight);if(!p){cursor.hidden=true;this.headDwell.update(null,null,false,now,900,this.mode);return}
+  cursor.hidden=false;cursor.style.left=p.x+'px';cursor.style.top=p.y+'px';cursor.dataset.ready=String(p.settled);const buttons=[get('headBegin'),get('headRecenter'),get('headExit')];const target=p.settled&&this.headController.moved?buttons.find(el=>{const r=el.getBoundingClientRect();return p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom}):null;buttons.forEach(el=>el.classList.toggle('gaze-target',el===target));const action=this.headDwell.update(target,p,!!target,now,Math.max(800,this.settings.dwell),this.mode);cursor.style.background='conic-gradient(#6fffc4 '+Math.round(this.headDwell.progress*100)+'%,#159bd877 0)';if(action)action.click()
+ },
+ finishHeadSetup(){
+  if(!this.headStage?.preview||!this.headController)return
+  this.headStage=null;get('headSetup').hidden=true;this.headController.reset();this.headArmed=false;this.headDwell.reset();this.dwell.reset();this.clearTarget();this.point=null;this.updateUI('Camera on - head controller ready');scan()
+ },
  calibrate(points=5){
+  if(this.headRelative){this.beginHeadSetup();return}
   if(!this.running)return
   closeSettings();this.previewModel=null;this.previewCalibration=null;get('gazePreview').hidden=true;this.dwell.reset();this.clearTarget();this.point=null
   const bounds=document.querySelector('main').getBoundingClientRect()
@@ -1987,6 +2085,7 @@ const gaze={
  accept(feature,now){
   if(feature&&feature.quality>=(this.calibration ? .40 : .55)){this.lastLost=now;this.latest=feature;this.quality=feature.quality}
   else{this.latest=null;if(now-this.lastLost>250){this.point=null;this.stabilizer.reset()}this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();if(now-this.lastLost>12000){this.stop('Camera stopped after tracking loss');return}this.updateUI(this.trackingKind==='head'?'Camera on - head not tracked':'Camera on - eyes not tracked')}
+  if(this.headRelative&&this.headStage){this.sampleHeadSetup(feature,now);return}
   if(this.calibration){this.calibrationSample(feature,now);return}
   if(this.previewModel){
    const dot=get('gazePreviewDot')
@@ -1998,14 +2097,23 @@ const gaze={
    dot.style.left=this.point.x+'px';dot.style.top=this.point.y+'px';dot.hidden=false
    return
   }
-  if(!feature||!this.model||document.hidden||!document.hasFocus()||feature.quality<.55){return}
-  const predicted=predictGaze(this.model,feature.features)
-  if(predicted.x<-.2||predicted.x>1.2||predicted.y<-.2||predicted.y>1.2){this.dwell.reset();this.clearTarget();return}
-  const point={x:Math.max(0,Math.min(innerWidth-1,predicted.x*innerWidth)),y:Math.max(0,Math.min(innerHeight-1,predicted.y*innerHeight))}
-  this.filterPoint(point,now)
+  let settled=false
+  if(this.headRelative){
+   if(!this.headController||!feature||document.hidden||!document.hasFocus()||feature.quality<.55){this.headController?.lose();this.headArmed=false;this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();return}
+   const p=this.headController.update(feature.features,now,innerWidth,innerHeight)
+   if(!p){this.headArmed=false;this.dwell.update(null,null,false,now,this.settings.dwell,this.mode);this.clearTarget();return}
+   this.point=p;if(this.headController.moved)this.headArmed=true
+   settled=p.settled&&this.headArmed
+  }else{
+   if(!feature||!this.model||document.hidden||!document.hasFocus()||feature.quality<.55){return}
+   const predicted=predictGaze(this.model,feature.features)
+   if(predicted.x<-.2||predicted.x>1.2||predicted.y<-.2||predicted.y>1.2){this.dwell.reset();this.clearTarget();return}
+   const point={x:Math.max(0,Math.min(innerWidth-1,predicted.x*innerWidth)),y:Math.max(0,Math.min(innerHeight-1,predicted.y*innerHeight))}
+   this.filterPoint(point,now);settled=this.stabilizer.settled
+  }
   this.updateUI(this.paused?'Camera on - tracking paused':this.trackingKind==='head'?'Camera on - head tracked':'Camera on - eyes tracked')
   // Dwell at a panel edge to reveal controls outside the viewport.
-  if(settings.open&&!this.paused&&settings.scrollHeight>settings.clientHeight){
+  if(settings.open&&!this.paused&&(!this.headRelative||settled)&&settings.scrollHeight>settings.clientHeight){
    const rect=settings.getBoundingClientRect(), edge=this.point.y>rect.bottom-18?1:this.point.y<rect.top+18?-1:0
    if(edge&&((edge>0&&settings.scrollTop+settings.clientHeight<settings.scrollHeight-2)||(edge<0&&settings.scrollTop>2))){
     if(this.scrollEdge!==edge){this.scrollEdge=edge;this.scrollSince=now}
@@ -2014,8 +2122,8 @@ const gaze={
    }
   }
   this.scrollEdge=0
-  let target=this.stabilizer.settled?this.pick(this.point):null
-  const activated=this.dwell.update(target,this.point,this.stabilizer.settled,now,this.settings.dwell,this.mode,true)
+  let target=settled?this.pick(this.point):null
+  const activated=this.dwell.update(target,this.point,settled,now,this.settings.dwell,this.mode,true)
   this.paint(target,this.point,this.dwell.progress)
   if(activated)this.activate(activated)
  },
@@ -2044,6 +2152,11 @@ const gaze={
  onKey(event,down){
   if(this.mode==='off'||event.key!=='Enter')return false
   event.preventDefault()
+  if(this.headStage){
+   if(down){if(!event.repeat)this.headPress=performance.now()}
+   else if(this.headPress!=null){const held=performance.now()-this.headPress;this.headPress=null;if(held>=650||!this.headStage.preview)this.stop('Head setup ended');else{const a=this.headDwell.confirm(performance.now());if(a)a.click()}}
+   return true
+  }
   if(this.previewModel){
    if(down){if(!event.repeat)this.previewPress=performance.now()}
    else if(this.previewPress!=null){const held=performance.now()-this.previewPress;this.previewPress=null;if(held>=450)this.alignPreview();else this.stop('Gaze preview ended')}
@@ -2059,6 +2172,7 @@ const gaze={
  }
 }
 function validGazeModel(m){return m&&['center','spread','x','y'].every(k=>Array.isArray(m[k])&&[5,8].includes(m.center.length)&&m[k].length===m.center.length&&m[k].every(v=>Number.isFinite(v)&&Math.abs(v)<1000))&&m.spread.every(v=>v>.0001)&&Number.isFinite(m.error)&&Number.isFinite(m.validationError)&&(m.switchOnly?m.error<=.14&&m.validationError<=.18:m.error<=.085&&m.validationError<=.095)}
+function headSetting(key,values){view(key==='speed'?'Head controller speed':'Head controller neutral dead zone',[...values.map(v=>[(key==='speed'?Math.round(v*100)+'%':Math.round(v*100)+'% neutral')+(gaze.headPrefs[key]===v?' - selected':''),()=>{gaze.headPrefs[key]=v;try{localStorage.setItem('scanTypeHeadControllerPrefsV1',JSON.stringify(gaze.headPrefs))}catch{};openGazeSettings()}]),['Back',openGazeSettings]],'Smaller movements can control the cursor. Wider neutral zone reduces unwanted motion.')}
 function openGazeSettings(){
  const gp=profile.gaze.prefs
  const actions=[
@@ -2072,9 +2186,10 @@ function openGazeSettings(){
  ['Target tolerance',()=>view('Gaze target tolerance',[...[4,10,18,26].map(n=>[n+' px',()=>{gp.tolerance=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])],
  ['Target size',()=>view('Gaze target size',[...[1,1.15,1.3].map(n=>[Math.round(n*100)+'%',()=>{gp.targetScale=n;document.body.style.setProperty('--gaze-scale',n);saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])],['Back',()=>showMenu()],['Return',closeSettings]]
  actions[4]=['Smoothing',()=>view('Gaze smoothing',[...[.2,.35,.55,.75].map(n=>[(n===.2?'Steadiest':n===.35?'Balanced':n===.55?'Responsive':'Fastest'),()=>{gp.smoothing=n;saveProfile(true);openGazeSettings()}]),['Back',openGazeSettings]])]
- actions.splice(2,0,['Enable Head Tracking (dwell)',()=>gaze.start('direct','head')],['Enable Head Tracking + Switch',()=>gaze.start('switch','head')])
+ actions.splice(2,0,['Head Controller (dwell)',()=>gaze.start('direct','head')],['Head Controller + Switch',()=>gaze.start('switch','head')],['Head pointer (absolute, experimental)',()=>gaze.start('direct','head','absolute')],['Head controller speed',()=>headSetting('speed',[.55,1,1.5,2])],['Head controller dead zone',()=>headSetting('deadzone',[.13,.20,.30])])
  if(gaze.running&&gaze.calibrationData)actions.splice(2,0,['Recalibrate individual point',()=>view('Recalibrate point',[...gaze.calibrationData.points.map((p,i)=>['Point '+(i+1),()=>gaze.recalibratePoint(i)]),['Back',openGazeSettings]])])
- if(gaze.running)actions.splice(2,0,['Calibrate 5 points',()=>gaze.calibrate(5)],['Calibrate 9 points',()=>gaze.calibrate(9)],['Advanced 14 points',()=>gaze.calibrate(14)],['Guided gaze practice',()=>startGuided(false)])
+ if(gaze.running&&gaze.headRelative)actions.splice(2,0,['Recenter / practice head controller',()=>gaze.beginHeadSetup()])
+ if(gaze.running&&!gaze.headRelative)actions.splice(2,0,['Calibrate 5 points',()=>gaze.calibrate(5)],['Calibrate 9 points',()=>gaze.calibrate(9)],['Advanced 14 points',()=>gaze.calibrate(14)],['Guided gaze practice',()=>startGuided(false)])
  actions.splice(actions.length-2,0,['Forget saved calibration',()=>view('Forget local calibration?',[['Keep calibration',openGazeSettings],['Confirm',()=>{localStorage.removeItem(gaze.calibrationKey());localStorage.removeItem(gaze.trackingKind==='head'?'scanTypeHeadCalibrationProfilesV1':'scanTypeGazeCalibrationProfilesV1');gaze.model=null;gaze.calibrationData=null;if(gaze.running)gaze.calibrate(5);else openGazeSettings()}]],'This deletes local calibration coefficients only, not your writing.')])
  view('Eye & Head Tracking',actions,'Camera is activated only by an explicit selection. All frames are analyzed locally in a worker, never recorded or uploaded. Calibration is device-specific. Webcam gaze is less precise than dedicated infrared hardware.')
 }
@@ -2084,6 +2199,9 @@ build()
 updatePause()
 initWriter()
 gaze.load()
+get('headBegin').onclick=()=>gaze.finishHeadSetup()
+get('headRecenter').onclick=()=>gaze.beginHeadSetup()
+get('headExit').onclick=()=>gaze.stop('Head controller stopped')
 get('gazePause').onclick=()=>gaze.pause()
 get('gazeStop').onclick=()=>gaze.stop()
 get('gazePreviewAlign').onclick=()=>gaze.alignPreview()
@@ -2093,8 +2211,8 @@ get('gazePreviewExit').onclick=()=>gaze.stop('Gaze preview ended')
 get('gazePreviewSwitch').onclick=()=>{if(!gaze.previewCalibration||gaze.previewError>.18||gaze.previewModel.error>.14)return;const c=gaze.previewCalibration,error=gaze.previewError;gaze.previewModel=null;gaze.previewCalibration=null;get('gazePreview').hidden=true;gaze.mode='switch';gaze.storeCalibration(c,error,true);gaze.updateUI('Camera on · confirmation-only gaze')}
 window.addEventListener('pagehide',()=>{if(gaze.running||gaze.starting)gaze.stop()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&gaze.running){gaze.dwell.reset();gaze.clearTarget();gaze.stop('Camera stopped when window was hidden')}})
-window.addEventListener('blur',()=>{if(gaze.running){gaze.dwell.reset();gaze.clearTarget()}})
-window.addEventListener('resize',()=>{if(gaze.running&&!gaze.calibration){gaze.cache=null;gaze.dwell.reset();if(!gaze.model||gaze.calibratedViewport&&(Math.abs(gaze.calibratedViewport.w/innerWidth-1)>.12||Math.abs(gaze.calibratedViewport.h/innerHeight-1)>.12))gaze.calibrate(5)}})
+window.addEventListener('blur',()=>{if(gaze.running){gaze.dwell.reset();gaze.headDwell.reset();gaze.headController?.lose();gaze.headArmed=false;gaze.headPress=null;gaze.clearTarget()}})
+window.addEventListener('resize',()=>{if(gaze.running&&!gaze.calibration&&!gaze.headRelative){gaze.cache=null;gaze.dwell.reset();if(!gaze.model||gaze.calibratedViewport&&(Math.abs(gaze.calibratedViewport.w/innerWidth-1)>.12||Math.abs(gaze.calibratedViewport.h/innerHeight-1)>.12))gaze.calibrate(5)}})
 if(window.scanTypeDesktop?.onClose)window.scanTypeDesktop.onClose(async()=>{
  try{
   if(textPrompt)endTextPrompt(false)

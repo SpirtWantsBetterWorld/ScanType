@@ -24,7 +24,7 @@ async function open(folder){
 
 const vm=require('node:vm')
 const html=fs.readFileSync('ScanType.html','utf8')
-const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures})')
+const {calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures,fitHeadController,HeadController}=vm.runInNewContext(html.split('// BEGIN GAZE CORE')[1].split('// END GAZE CORE')[0]+';({calibrateGaze,predictGaze,DwellSelection,CalibrationCapture,calibrationLayout,irisFeatures,refineGazeAlignment,GazeStabilizer,headFeatures,fitHeadController,HeadController})')
 const samples=[]
 for(const y of [.15,.5,.85])for(const x of [.15,.5,.85])samples.push({x,y,f:[1,(x-.5)*.22,(y-.5)*.17,.025*Math.sin(x*3),.04*Math.cos(y*4)]})
 const model=calibrateGaze(samples),p=predictGaze(model,[1,(.3-.5)*.22,(.7-.5)*.17,.025*Math.sin(.3*3),.04*Math.cos(.7*4)])
@@ -81,6 +81,22 @@ assert.ok(neutral&&moved&&Math.abs(moved.features[1]-neutral.features[1])>.1&&Ma
 assert.equal(irisFeatures(headLandmarks,640,480),null,'head tracking requires no iris landmarks')
 assert.equal(headFeatures(null),null)
 console.log('HEAD CORE PASS: head yaw and pitch signals independent of iris landmarks')
+const hn=[1,0,0,.5,.4,0,0,-1],hr=[1,-.08,0,.47,.4,0,-.09,-1],hd=[1,0,.09,.5,.45,.08,0,-1]
+const hm=fitHeadController(hn,hr,hd);
+assert.throws(()=>fitHeadController(hn,hr,hr))
+const hp=new HeadController(hm,{speed:1,deadzone:.20});
+let tick=0,px=null;
+for(let i=0;i<15;i++){tick+=42;const noisy=hn.slice();noisy[1]+=.003*Math.sin(i*2);noisy[2]+=.003*Math.cos(i*3);px=hp.update(noisy,tick,1600,900)}
+assert.equal(px.x,800);assert.equal(px.y,450);assert.equal(px.settled,true);
+for(let i=0;i<14;i++){tick+=42;px=hp.update(hr,tick,1600,900)}
+assert.ok(px.x>1100&&Math.abs(px.y-450)<5&&!px.settled,'right movement without accidental dwell');
+const stopX=px.x;tick+=42;px=hp.update(hn,tick,1600,900);assert.equal(px.x,stopX,'neutral stops immediately')
+for(let i=0;i<8;i++){tick+=42;px=hp.update(hn,tick,1600,900)}
+assert.equal(px.x,stopX);assert.equal(px.settled,true);
+for(let i=0;i<30;i++){tick+=42;px=hp.update(hd,tick,1600,900)}
+assert.ok(px.y>800&&px.y<=899);
+hp.lose();tick+=500;const lost=hp.update(hn,tick,1600,900);assert.equal(lost.x,px.x);assert.equal(lost.settled,false)
+console.log('HEAD RATE CONTROL PASS: neutral noise stationary, calibrated right/down, immediate stop, full viewport clamp, tracking loss safe')
 const low=eyeFixture(-.015),high=eyeFixture(.015)
 assert.ok(low&&high&&low.features.length===8)
 assert.ok(Math.abs(high.features[2]-low.features[2])>.15,'fixed canthus preserves vertical iris movement')
@@ -172,7 +188,36 @@ if(process.argv.includes('--unit')){for(const f of folders)fs.rmSync(f,{recursiv
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
     check(box.value==='qwe','head plus switch selects correctly')
     check(gaze.calibrationKey()==='scanTypeHeadCalibrationV1','head calibration isolated from eye')
-    gaze.trackingKind='eye'
+    gaze.headRelative=true;gaze.headPrefs={speed:1,deadzone:.2};gaze.mode='switch';gaze.beginHeadSetup()
+    check(!get('headSetup').hidden&&gaze.headStage.index===0,'actual head setup opened')
+    const neutral=[1,0,0,.5,.4,0,0,-1],right=[1,-.08,0,.47,.4,0,-.09,-1],down=[1,0,.09,.5,.45,.08,0,-1]
+    let fakeTime=performance.now()
+    for(const f of [neutral,right,down]){
+     gaze.headStage.capture={add:()=>({state:'complete',progress:1,features:f})}
+     gaze.sampleHeadSetup({quality:1,features:f},fakeTime+=1000)
+    }
+    check(gaze.headStage.preview&&gaze.headController&&!get('headBegin').hidden,'head setup directional calibration preview')
+    check(box.value==='qwe','head calibration/preview cannot type')
+    // Reach the actual Start button using calibrated head motion, not a mouse.
+    const startRect=get('headBegin').getBoundingClientRect(),goal={x:startRect.left+startRect.width/2,y:startRect.top+startRect.height/2}
+    const toward=(a,b)=>neutral.map((v,i)=>v+(right[i]-v)*a+(down[i]-v)*b)
+    for(let i=0;i<160&&gaze.headStage;i++){
+     const ctrl=gaze.headController,x=ctrl.x*innerWidth,y=ctrl.y*innerHeight,dx=goal.x-x,dy=goal.y-y,dist=Math.hypot(dx,dy)
+     const f=dist<18?neutral:toward(dx/Math.max(80,dist),dy/Math.max(80,dist))
+     gaze.headPreviewFrame({quality:1,features:f},fakeTime+=42)
+     if(dist<18&&ctrl.settled&&gaze.headDwell.target===get('headBegin'))break
+    }
+    check(gaze.headDwell.target===get('headBegin'),'head motion reaches Start using real UI geometry')
+    // Confirm preview via the same switch confirmation path with a fresh observation.
+    const selection=gaze.headDwell.confirm(fakeTime+150);check(selection===get('headBegin'),'head preview confirmation')
+    selection.click();check(!gaze.headStage&&get('headSetup').hidden,'head preview start')
+    const r=keys.find(k=>k.dataset.key==='R'),rr=r.getBoundingClientRect()
+    gaze.headController.reset((rr.left+rr.width/2)/innerWidth,(rr.top+rr.height/2)/innerHeight);gaze.headController.moved=true;gaze.headArmed=true
+    for(let i=0;i<10;i++){gaze.accept({quality:1,features:neutral},performance.now());await delay(75)}
+    check(box.value==='qwe','head rate switch mode waits for Enter')
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));document.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
+    check(box.value==='qwer','head rate mode selected a key with Enter')
+    gaze.headRelative=false;gaze.headController=null;gaze.trackingKind='eye'
     const state={direct:profile.gaze.direct.characters,switch:profile.gaze.switch.characters,camera:gaze.stream!==null,code:encodeID(profile).slice(0,4)}
     gaze.running=false;gaze.mode='off';gaze.clearTarget();gaze.updateUI('Camera off');closeSettings()
     check(state.direct===1&&state.switch===1&&!state.camera&&state.code==='ST3-','separate metrics and ST3')
