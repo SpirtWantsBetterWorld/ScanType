@@ -5,7 +5,7 @@
 
 ScanType is a free, open-source assistive writing environment for people with limited motor mobility. We believe communication is a right, not a transaction. We want people to choose ScanType for its experience, not because it is free.
 
-> **Development preview — v2.0.0-preview.1.** The new keyboard, writing library and portable profile are implemented and tested in controlled environments. Webcam eye and head tracking are experimental and need real-world accessibility testing. The existing stable 1.0.0 release remains available.
+> **Latest public build — v2.0.0-preview.1.** The new keyboard, writing library and portable profile are implemented and tested in controlled environments. Webcam eye and head tracking are experimental and need real-world accessibility testing. The existing production 1.0.0 release remains available; the camera features are experimental.
 
 ## Download
 
@@ -14,7 +14,7 @@ ScanType is a free, open-source assistive writing environment for people with li
 | Windows x64 Next Generation (portable EXE, unsigned) | [ScanType.exe](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe) |
 | Standalone HTML (switch input, no camera features) | [ScanType.html](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.html) |
 | Integrity verification | [SHA-256 checksum](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe.sha256) |
-| Stable version | [Latest stable release](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest) |
+| Previous stable version | [ScanType v1.0.0 Windows](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v1.0.0-windows) |
 
 [Release notes and all files](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v2.0.0-preview.1)
 
