@@ -1,6 +1,6 @@
 # ScanType Next Generation — development preview (2026-12-23)
 
-**Status:** working, unreleased local development branch `next-generation`, based on the unchanged stable commit `7e46c3f`. Not a completed accessibility validation, medical device, or independently audited release. No publishing or remote push is required.
+**Status:** experimental development preview branch `next-generation`, based on the unchanged stable commit `7e46c3f`. Not a completed accessibility validation, medical device, or independently audited release. Published as an explicitly labeled preview, not a stable release.
 
 ## Run
 
@@ -38,13 +38,13 @@
 
 ## Remaining release validation
 
-Run real users' single-switch accessibility and fatigue evaluations; complete all 90 acceptance criteria including focus/window/missing event, sequential actual guided dialogs and preferences, reverse boundary/resize, large novel performance, offline/export/backup edge cases, complete navigation and recovery paths. Measure real frame pacing, CPU/RAM and actual switch-to-display delay; compare effective WPM/accuracy only with user consent. Review current advisories and local read-aloud availability. Do not publish until separately approved.
+Run real users' single-switch accessibility and fatigue evaluations; complete all 90 acceptance criteria including focus/window/missing event, sequential actual guided dialogs and preferences, reverse boundary/resize, large novel performance, offline/export/backup edge cases, complete navigation and recovery paths. Measure real frame pacing, CPU/RAM and actual switch-to-display delay; compare effective WPM/accuracy only with user consent. Review current advisories and local read-aloud availability. Stable release requires further validation.
 
 See IDENTITY_FORMAT.md for portable format and SECURITY.md for baseline findings.
 
 
 ## Eye tracking development extension
 
-See [EYE_TRACKING.md](EYE_TRACKING.md) for model provenance, actual offline inference, controlled UI tests, virtual camera permission testing, ST3 ID extension and physical webcam validation blockers. The runtime includes local MediaPipe assets; the stable branch and public release remain unchanged.
+See [EYE_TRACKING.md](EYE_TRACKING.md) for model provenance, actual offline inference, controlled UI tests, virtual camera permission testing, ST3 ID extension and physical webcam validation blockers. The runtime includes local MediaPipe assets; the original stable version remains available.
 
 Local final Windows build was assembled including the gaze assets; see EYE_TRACKING.md for the package hash and unpacked runtime tests. The outer portable stub is unsigned and remains a development artifact. The original stable application and remote main branch were not modified.

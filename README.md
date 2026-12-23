@@ -1,284 +1,80 @@
-> **Next Generation development branch (unreleased):** See [NEXT_GENERATION.md](NEXT_GENERATION.md) for verified behavior, testing, and open release issues. [ST2 portable identity format](IDENTITY_FORMAT.md) documents offline recovery. The original stable release links below have not been updated.
-<div align="center">
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:07351f,100:238549&height=280&section=header&text=ScanType&fontSize=75&fontColor=ffffff&fontAlignY=35&desc=Accessibility%20without%20barriers.&descSize=20&descAlignY=57" width="100%" alt="ScanType — Accessibility without barriers."/>
-<p>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/SpirtWantsBetterWorld/ScanType?style=for-the-badge&color=238549" alt="MIT License"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest"><img src="https://img.shields.io/github/v/release/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Latest release"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/releases"><img src="https://img.shields.io/github/downloads/SpirtWantsBetterWorld/ScanType/total?style=for-the-badge&color=238549" alt="Total downloads"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/stargazers"><img src="https://img.shields.io/github/stars/SpirtWantsBetterWorld/ScanType?style=for-the-badge&color=gold" alt="GitHub stars"/></a>
-</p>
-<h3>Technology should adapt to people, not the other way around.</h3>
-<p><b>Free · Open Source · Private · Offline</b></p>
-<p>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.exe"><img src="https://img.shields.io/badge/Download-Windows-238549?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows Edition"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest/download/ScanType.html"><img src="https://img.shields.io/badge/Download-HTML-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="Download HTML Edition"/></a>
-</p>
-<p><a href="#features">Features</a> · <a href="#usage">Usage</a> · <a href="#security--transparency">Security</a> · <a href="#roadmap">Roadmap</a> · <a href="#contributing">Contributing</a></p>
-</div>
+# ScanType — Next Generation
 
----
+**One switch. No limits.**  
+*Your words. Your progress. Your identity. Your device.*
 
-## About ScanType
+ScanType is a free, open-source assistive writing environment for people with limited motor mobility. We believe communication is a right, not a transaction. We want people to choose ScanType for its experience, not because it is free.
 
-ScanType is a free and open-source scanning keyboard designed to help people with limited mobility communicate using minimal physical input. Our goal is to make assistive technology accessible, customizable and enjoyable without expensive hardware, subscriptions or mandatory internet connections.
+> **Development preview — v2.0.0-preview.1.** The new keyboard, writing library and portable profile are implemented and tested in controlled environments. Webcam eye and head tracking are experimental and need real-world accessibility testing. The existing stable 1.0.0 release remains available.
 
-**Accessibility should be available to everyone.**
-## Preview
-<img width="1919" height="1079" alt="ScanType 1 0 0" src="https://github.com/user-attachments/assets/a4a574f7-f019-4ce4-ab18-fe2e3cf03a54" />
+## Download
 
-## Features
-
-| Feature | Status |
+| Edition | Download |
 |---|---|
-| Single-switch text entry | ✅ Available |
-| Automatic keyboard scanning | ✅ Available |
-| Forward and backward scanning | ✅ Available |
-| Adjustable scanning speeds | ✅ Available |
-| Customizable visual themes and key shapes | ✅ Available |
-| Sound effects and silent mode | ✅ Available |
-| Undo and clipboard support | ✅ Available |
-| Locally saved preferences | ✅ Available |
-| Offline functionality | ✅ Available |
-| Portable Windows application | ✅ Available |
-| Complete single-switch navigation | Planned |
-| Multilingual keyboard layouts | Planned |
-| Text-to-speech | Planned |
-| Eye tracking | Research goal |
+| Windows x64 Next Generation (portable EXE, unsigned) | [ScanType.exe](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe) |
+| Standalone HTML (switch input, no camera features) | [ScanType.html](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.html) |
+| Integrity verification | [SHA-256 checksum](https://github.com/SpirtWantsBetterWorld/ScanType/releases/download/v2.0.0-preview.1/ScanType.exe.sha256) |
+| Stable version | [Latest stable release](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest) |
 
-## Personalization
+[Release notes and all files](https://github.com/SpirtWantsBetterWorld/ScanType/releases/tag/v2.0.0-preview.1)
 
-| Theme | Description |
+## A writing experience built around you
+
+- **Precision Sweep:** hold Enter to move the sweep, release to stop, tap Enter to confirm. Stopping is not selecting. Safety Zones prevent accidental selection; Reverse Zones let users turn around without a second switch. Traditional discrete scanning remains available.
+- **Adaptive Training:** optional guided exercises, measured target accuracy, consensual scanning-speed suggestions, personal completion targets and Advanced Training.
+- **Your Writing Journey:** local lifetime words, characters, writing time, milestones and achievements without leaderboards or streak penalties.
+- **Dynamic ScanType ID:** portable, versioned, offline progress and preferences. No account or server. Identity codes do not include private documents and are encoded, not encrypted.
+- **ScanType Writer:** local notes, documents and books with chapters, editing menus, autosave, recoverable checkpoints and exports. TXT and DOCX export locally; desktop PDF export is available on Windows. Some advanced editing and native file-picker accessibility remain incomplete.
+- **Head Controller (experimental, Windows):** three comfortable head poses (neutral, right, down) calibrate a relative pointer. Small head movements steer the cursor; returning to neutral stops it. Adjustable sensitivity and dead zone, a safe practice screen, dwell and optional Enter confirmation. No iris landmarks required.
+- **Gaze tracking (experimental, Windows):** optional local webcam landmark inference, blink-tolerant calibration, a non-typing calibration preview, adaptive cursor stabilization and dwell or switch confirmation. Webcam accuracy varies; dedicated infrared tracker accuracy is not claimed.
+- **Personalization:** themes, key shapes, sounds and reduced-motion choices, retained from the original ScanType.
+
+## Get started
+
+1. Download the Windows portable executable, or open the standalone HTML file in a recent Chromium browser.
+2. In Precision Sweep, **hold Enter → release to stop → tap Enter to confirm**.
+3. Select **Menu** to access Home, Writer, My Progress, Training, ScanType ID or Settings.
+4. For head control in the desktop app, open **Eye / Head Tracking → Head Controller (dwell)**. Follow three short pose prompts. Try moving the pointer in the practice screen; return to neutral to stop it. Use Head Controller + Switch to confirm with Enter instead.
+
+## Your privacy comes first
+
+- No payments, subscriptions, ads, accounts, email registration or personal information required.
+- No analytics, tracking, automatic crash uploads or external AI services.
+- Normal use is offline. Documents, training, statistics and settings stay local.
+- Webcam processing starts only after explicit enable; camera frames are processed by the bundled MediaPipe runtime locally, not recorded or uploaded. No microphone requested.
+- Portable identity and document backups are separate. Keep a local backup of important work.
+
+## Engineering and testing
+
+| System | Status |
 |---|---|
-| Christmas & New Year | Festive lights and falling snow |
-| Neon Coast | Vibrant sunset and retro atmosphere |
-| Star Garden | Space-inspired visual experience |
-| Coral Reef | Underwater-inspired environment |
+| Deterministic sweep, reverse/safety zones, input classification | Automated and Chromium tests passed |
+| Guided training, statistics, milestones, portable ID | Automated and offline restoration tests passed |
+| Writer, local autosave, recovery, document export | Tested in Windows Electron and Chromium; limitations documented |
+| Head Controller | Synthetic movement, neutral-stop, UI navigation and virtual camera tests passed; real webcam comfort and performance not yet validated |
+| Eye tracking | Actual local MediaPipe inference and controlled UI tests passed; real-world accuracy not yet validated |
+| Windows packaging | Unpacked packaged runtime tested; portable extraction stub unsigned and not independently run |
 
-- 4 visual themes and 6 keyboard button shapes
-- 5 locally generated sound effects and silent mode
-- 8 scanning speeds, ranging from 0.5 to 8 seconds
-- Reduced-motion support and locally saved preferences
+These are development tests, not formal accessibility certification. See [implementation details](NEXT_GENERATION.md), [eye and head tracking documentation](EYE_TRACKING.md), [portable identity format](IDENTITY_FORMAT.md) and [security findings](SECURITY.md).
 
-## Usage
+## Build from source
 
-Download `ScanType.exe` for Windows x64 or `ScanType.html` for use in a modern browser from [GitHub Releases](https://github.com/SpirtWantsBetterWorld/ScanType/releases/latest). Open the downloaded file. No installation or internet connection is required during normal use. The HTML edition has no external dependencies.
-
-| Input | Action |
-|---|---|
-| Enter | Select highlighted key |
-| Hold Enter for 1 second | Open or close settings |
-| Backspace | Reverse scanning direction |
-| Mouse or touch | Direct selection |
-
-> [!NOTE]
-> The current release supports single-switch text entry, but reversing direction and some secondary functions require additional input. Complete single-switch navigation is a priority.
-
-## How It Works
-
-<p align="center"><img src="how-it-works.svg" width="100%" alt="Automatic scanning highlights a key; pressing Enter selects it and updates the message."/></p>
-
-ScanType automatically highlights keyboard buttons one at a time. Press Enter to select the highlighted button and compose your message.
-
-## Privacy
-
-ScanType is designed to process user input locally.
-
-- No advertisements, analytics, telemetry or user tracking
-- No mandatory accounts
-- No transmission or cloud storage of typed messages
-- Preferences stored locally
-
-**Your words belong to you.**
-
-## Security & Transparency
-
-> [!IMPORTANT]
-> The Windows executable is not digitally signed. Windows SmartScreen or other security software may display a warning. If you are uncomfortable running unsigned software, use the HTML edition instead. Do not feel pressured to bypass security warnings.
-
-<details>
-<summary><b>Security information</b></summary>
-
-Source code, dependency configuration, build instructions and SHA-256 checksums are publicly available. Some known build-time dependency vulnerabilities remain unresolved; see [SECURITY.md](SECURITY.md) for findings and limitations. The application has undergone local testing and checksum verification, but not an independent security audit. A checksum verifies file integrity, not safety.
-
-</details>
-
-<details>
-<summary><b>Build from source</b></summary>
-
-```bash
-git clone https://github.com/SpirtWantsBetterWorld/ScanType.git
+```powershell
+git clone --branch next-generation https://github.com/SpirtWantsBetterWorld/ScanType.git
 cd ScanType
 npm ci
+npm start
 npm run build
 ```
 
-See [BUILD.md](BUILD.md) for complete requirements. The executable is generated in `dist`.
+Build instructions: [BUILD.md](BUILD.md). The unsigned Windows portable executable is generated in `dist`. Compare its SHA-256 with the release checksum; a matching checksum establishes integrity, not safety. The application is not independently security-audited, and build-time dependency findings remain open. Do not feel pressured to bypass operating-system security warnings.
 
-</details>
+## Our commitment
 
-<details>
-<summary><b>Verify the executable</b></summary>
+We are not building a basic application and abandoning it. ScanType is an ongoing effort to improve accessibility, reliability, privacy and independent communication. Feedback from people who use assistive technology is especially valuable.
 
-```powershell
-Get-FileHash .\ScanType.exe -Algorithm SHA256
-```
+[Report a bug or suggest a feature](https://github.com/SpirtWantsBetterWorld/ScanType/issues/new) · [Source code](https://github.com/SpirtWantsBetterWorld/ScanType) · [MIT License](LICENSE)
 
-Compare the hash against the checksum supplied with the corresponding release.
+ScanType is MIT-licensed; the bundled MediaPipe runtime and model are distributed under Apache-2.0 with their included notices.
 
-</details>
-
-[Build instructions](BUILD.md) · [Security documentation](SECURITY.md) · [MIT License](LICENSE)
-
----
-
-## Roadmap
-
-<p align="center"><img src="roadmap.svg" width="100%" alt="Foundation released; accessibility next; communication planned; hands-free input research."/></p>
-
-<details>
-<summary><b>✅ Phase 1 — Foundation</b></summary>
-
-- [x] Automatic scanning keyboard
-- [x] Adjustable scanning speed
-- [x] Custom visual themes, key shapes and sounds
-- [x] Offline HTML edition
-- [x] Portable Windows edition
-- [x] Public source code and build documentation
-- [x] SHA-256 verification
-
-</details>
-
-<details open>
-<summary><b>Phase 2 — True Single-Switch Accessibility</b></summary>
-
-- [ ] Complete single-switch navigation
-- [ ] Customizable input controls
-- [ ] Single-switch copy, undo and direction control
-- [ ] Adjustable gesture timing
-- [ ] External accessibility switch support
-- [ ] Row-column scanning
-- [ ] Adjustable keyboard and font sizes
-- [ ] High-contrast mode
-- [ ] Improved screen reader compatibility
-
-</details>
-
-<details>
-<summary><b>Phase 3 — Communication</b></summary>
-
-- [ ] Text-to-speech
-- [ ] Offline word prediction and completion
-- [ ] Multilingual keyboard layouts (Turkish, French, German)
-- [ ] Custom vocabulary and quick communication phrases
-- [ ] Text file export
-
-</details>
-
-<details>
-<summary><b>Phase 4 — Personalization</b></summary>
-
-- [ ] Additional visual themes and dark mode
-- [ ] Custom color palettes and sound effects
-- [ ] Custom keyboard layouts
-- [ ] Import and export of preferences
-
-</details>
-
-<details>
-<summary><b>Phase 5 — Advanced Accessibility</b></summary>
-
-- [ ] Eye tracking
-- [ ] Camera-based head tracking
-- [ ] Blink-to-select and facial gesture recognition
-- [ ] Adaptive scanning speed
-- [ ] Alternative hands-free input methods
-- [ ] System-wide keyboard integration
-
-</details>
-
-<details>
-<summary><b>Phase 6 — Platform Expansion</b></summary>
-
-- [ ] macOS and Linux applications
-- [ ] Improved mobile and tablet support
-- [ ] Progressive Web App
-
-</details>
-
-<details>
-<summary><b>Security & Reliability</b></summary>
-
-- [ ] Independent security review
-- [ ] Digital code signing
-- [ ] Expanded automated testing
-- [ ] Dependency security improvements
-- [ ] Accessibility testing with real users
-- [ ] Cross-platform compatibility testing
-
-</details>
-
-All planned features are subject to feasibility, development and testing. Future camera-based features will aim to process images locally without transmitting camera footage to external servers.
-
-## Technology
-
-<p align="center">
-<img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5"/>
-<img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" alt="CSS3"/>
-<img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"/>
-<img src="https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron"/>
-<img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js"/>
-</p>
-
-## Accessibility Statement
-
-ScanType aims to reduce physical barriers to digital communication. It has not undergone formal accessibility certification or clinical validation. Feedback from people with disabilities, caregivers and assistive technology specialists is especially welcome.
-
-## Contributing
-
-Everyone is welcome to contribute through bug reports, accessibility feedback, translations, documentation, testing and pull requests. You do not need to be a developer to contribute.
-
-<p align="center">
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/issues/new"><img src="https://img.shields.io/badge/Report_a_Bug-DC3545?style=for-the-badge&logo=github&logoColor=white" alt="Report a bug"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/issues/new"><img src="https://img.shields.io/badge/Suggest_a_Feature-238549?style=for-the-badge&logo=github&logoColor=white" alt="Suggest a feature"/></a>
-<a href="https://github.com/SpirtWantsBetterWorld/ScanType/fork"><img src="https://img.shields.io/badge/Fork_Project-354B65?style=for-the-badge&logo=github&logoColor=white" alt="Fork project"/></a>
-</p>
-
-## Project Statistics
-
-<p align="center">
-<img src="https://img.shields.io/github/stars/SpirtWantsBetterWorld/ScanType?style=for-the-badge&color=gold" alt="Stars"/>
-<img src="https://img.shields.io/github/forks/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Forks"/>
-<img src="https://img.shields.io/github/issues/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Issues"/>
-<img src="https://img.shields.io/github/contributors/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Contributors"/>
-<img src="https://img.shields.io/github/last-commit/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Last commit"/>
-<img src="https://img.shields.io/github/repo-size/SpirtWantsBetterWorld/ScanType?style=for-the-badge" alt="Repository size"/>
-</p>
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=SpirtWantsBetterWorld/ScanType&type=Date)](https://star-history.com/#SpirtWantsBetterWorld/ScanType&Date)
-
-## Our Commitment
-
-| Free | Open Source | Private |
-|---|---|---|
-| No subscriptions or paid accessibility features | Public source code and community contributions | Local processing, no tracking |
-| **Transparent** | **Offline** | **Accessible** |
-| Public security findings and build instructions | No mandatory internet or accounts | Continuous accessibility improvement |
-
-**Accessibility should never be locked behind a paywall.**
-
-## License
-
-Released under the [MIT License](LICENSE). You are free to use, modify and distribute the software in accordance with its terms.
-
----
-
-<div align="center">
-<h2>Always free. Always open-source.</h2>
-<p>Developed by <b>Tuna Yaman</b></p>
-<p>Copyright © 2026 Tuna Yaman.</p>
-<p>If you believe in this project, consider giving it a star.</p>
-<h3>ScanType — Accessibility without barriers.</h3>
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:07351f,100:238549&height=120&section=footer" width="100%" alt=""/>
-</div>
+**Every word matters.** We ask for nothing. We believe everyone deserves a voice.
